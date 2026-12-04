@@ -265,6 +265,30 @@ svg text[data-tip]{text-decoration:none}
 #gtip .now{margin-top:7px;padding-top:7px;border-top:1px solid var(--line);font-family:var(--font-mono);font-size:12px}
 #gtip .now.good{color:var(--good)}#gtip .now.warn{color:var(--warn)}#gtip .now.bad{color:var(--bad)}
 .tiphint{font-size:12px;color:var(--muted)}
+/* Coach app */
+.coach-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.coach-top .btn{font-size:12px;padding:5px 9px;text-decoration:none}
+.ci{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 8px;margin-top:10px;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2)}
+.ci .ci-t{grid-column:1/-1;font-family:var(--font-display);font-size:15px;letter-spacing:.04em;text-transform:uppercase}
+.ci label{display:flex;flex-direction:column;gap:3px;font-size:11.5px;color:var(--muted);min-width:0}
+.ci select,.ci input{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:12.5px;min-width:0;width:100%}
+.ci .ci-note{grid-column:1/3}
+.ci .btn{align-self:end}
+.ci-done{display:flex;justify-content:space-between;gap:8px;align-items:baseline;margin-top:8px;font-size:12.5px;padding:7px 10px;border-radius:8px;background:var(--surface-2)}
+.linkbtn{border:0;background:none;padding:0;color:var(--accent);font-size:12px;font-weight:500;cursor:pointer}
+.memory{margin-top:8px;font-size:12.5px}
+.memory summary{cursor:pointer;color:var(--muted)}
+.memory ul{margin:6px 0 0;padding-left:0;list-style:none;display:grid;gap:4px;max-height:160px;overflow-y:auto}
+.memory li{display:flex;justify-content:space-between;gap:8px;background:var(--surface-2);padding:5px 8px;border-radius:6px}
+.coach-foot{display:flex;justify-content:space-between;gap:8px;padding:0 16px 10px;font-size:12px}
+.mic{padding:7px 9px;display:inline-flex;align-items:center}
+.mic.on{background:var(--bad);border-color:var(--bad);color:var(--surface)}
+body.coach-mode #dash{display:none}
+body.coach-mode .shell{grid-template-columns:minmax(0,1fr);max-width:900px}
+body.coach-mode .coach{position:relative;top:0;height:calc(100dvh - 96px);min-height:480px}
+body.coach-mode .nav{display:none}
+@media (max-width:700px){body.coach-mode .coach{height:calc(100dvh - 130px)}}
+@media (max-width:560px){.ci{grid-template-columns:repeat(2,minmax(0,1fr))}.ci .ci-note{grid-column:1/-1}}
 /* Activity editing */
 select.rpe,input.watt{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12.5px}
 select.rpe{min-width:132px} input.watt{width:76px;font-family:var(--font-mono)}
@@ -614,16 +638,21 @@ tr.need select.rpe{border-color:var(--warn);color:var(--warn)}
 
   <aside class="coach" id="trener" aria-label="AI trenér">
     <div class="coach-head">
-      <h2><span class="avatar">K</span>Trenér AI</h2>
-      <p>Profi trenér triatlonu a silového tréninku. Vidí všechna tvoje data v kokpitu.</p>
+      <div class="coach-top"><h2><span class="avatar">K</span>Kouč</h2>
+        <a class="btn" id="coachFull" href="#kouc">Otevřít na celou obrazovku</a><a class="btn" id="coachBack" href="#dnes" hidden>← Zpět do kokpitu</a></div>
+      <p>Tvůj trenér triatlonu. Vidí data z kokpitu a pamatuje si, co mu řekneš.</p>
+      <div id="checkin"></div>
+      <details class="memory"><summary>Co si o tobě pamatuju (<span id="memCount">0</span>)</summary><ul id="memList"></ul></details>
     </div>
-    <div class="msgs" id="msgs"></div>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
     <div class="chips" id="chips"></div>
     <form class="composer" id="composer">
-      <textarea id="q" rows="1" placeholder="Zeptej se trenéra…" aria-label="Otázka pro trenéra"></textarea>
+      <button class="btn mic" id="micBtn" type="button" hidden aria-label="Diktovat hlasem" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V21h2v-2.1A7 7 0 0 0 19 12h-2Z" fill="currentColor"/></svg></button>
+      <textarea id="q" rows="1" placeholder="Napiš trenérovi…" aria-label="Zpráva pro trenéra"></textarea>
       <button class="btn primary" id="sendBtn" type="submit">Poslat</button>
       <button class="btn" id="stopBtn" type="button" hidden>Stop</button>
     </form>
+    <div class="coach-foot"><button class="linkbtn" id="newChat" type="button">Nový rozhovor</button><span class="note" id="coachStatus" role="status"></span></div>
   </aside>
 </main>
 
@@ -657,7 +686,7 @@ const RACE = {
 const DEFAULT_PROFILE = { name: "Sportovec", pSwim: "", pBike: "", pRun: "", prSwimKm: "", prRideKm: "", prRun10: "", cutRate: 0.3, maxHr: 188, restHr: 46, lthr: 0, weight: 0, ftp: 250, runPace: "4:45", css: "1:45", weeklyHours: 10, strengthGoal: 2, raceType: "70.3", raceName: "Ironman 70.3", raceDate: addDays(TODAY, 68) };
 
 const S = { profile: { ...DEFAULT_PROFILE }, userActs: [], userWell: [], acts: [], well: [], source: "demo", range: 90, m: null, actsShown: 12, db: null };
-S.aiPlan = null; S.planMode = "auto"; S.ovr = {}; S.body = [];
+S.aiPlan = null; S.planMode = "auto"; S.ovr = {}; S.body = []; S.memory = []; S.checkins = {};
 try { const r = localStorage.getItem("tk_range"); if (r) S.range = +r || 90; S.planMode = localStorage.getItem("tk_planMode") || "auto"; } catch (e) {}
 
 /* ---------------- Demo data ---------------- */
@@ -850,6 +879,9 @@ function insights(m) {
   if (wHi) add("info", "FTP v profilu je asi nízké", `Zadal jsi ${wHi.wOwn} W na ${fmtDur(wHi.dur)}, ale FTP v profilu je ${P.ftp} W. Pokud wattům z trenažéru věříš, nastav FTP asi na ${r0(wHi.wOwn * (wHi.dur >= 55 ? 1 : 0.95))} W, jinak se zátěž počítá přehnaně.`, "FTP");
   const lowHrBike = S.acts.filter(a => a.sport === "bike" && a.trainer && diffDays(a.date, TODAY) < 42 && a.hr && a.hr < ZN.hr[1][0]).length;
   if (lowHrBike >= 3 && S.source !== "demo") add("info", "Nízký tep na trenažéru", `${lowHrBike} jízd na trenažéru má průměrný tep v Z1. Pokud měříš tep zápěstím, na kole bývá nepřesný (ruka je v klidu). Hrudní pás dá věrné hodnoty a zátěž se spočítá správně.`, "Tep");
+  const ciT = S.checkins[TODAY];
+  if (ciT && ciT.shin >= 4) add("bad", `Bolest holení ${ciT.shin}/10`, "Dnes neběhej. Běh nahraď kolem nebo plaváním a udělej prevenci: zdvihy špiček, lýtka vsedě, pomalé výpony. Když bolest trvá přes týden nebo bolí v klidu, jdi k fyzioterapeutovi.", "Check-in", "Bolí mě holeně. Uprav mi dnešek a tento týden.");
+  else if (!ciT && S.source !== "demo") add("info", "Vyplň ranní check-in", "U trenéra vpravo zadej bolest holení, energii a pocit z nohou. Dnešní trénink se podle toho upraví.", "Check-in");
   const order = { bad: 0, warn: 1, info: 2, good: 3 };
   return out.sort((a, b) => order[a.sev] - order[b.sev]);
 }
@@ -1225,6 +1257,17 @@ function renderPlan() {
     return `<div class="day${isToday ? " is-today" : ""}"><h4><span>${DOW[i]}${isToday ? " · dnes" : ""}</span><span class="note">${fmtD(d.date)}</span></h4>${d.items.length ? d.items.map(it => itemHTML(it, false)).join("") : `<div class="rest">Volno</div>`}${acts.map(a => `<div class="done">✓ ${esc(a.name)} · ${fmtDur(a.dur)} · ${r0(a.tss)} TSS</div>`).join("")}${past && !acts.length && trainItems.length ? `<div class="miss">Nesplněno</div>` : ""}</div>`;
   }).join("");
 }
+function normalizePlanDays(res, mon) {
+  const days = [...Array(7)].map((_, i) => ({ date: addDays(mon, i), items: [] }));
+  for (const d of Array.isArray(res?.days) ? res.days : []) {
+    const day = days.find(x => x.date === String(d?.date)); if (!day || !Array.isArray(d.items)) continue;
+    for (const it of d.items.slice(0, 4)) {
+      const sport = ["swim", "bike", "run", "strength", "other"].includes(it?.sport) ? it.sport : "other", mins = clamp(Number(it?.mins) || 0, 0, 400), key = !!it?.key;
+      day.items.push({ sport, title: String(it?.title || SPORTS[sport]).slice(0, 80), mins, key, steps: (Array.isArray(it?.steps) ? it.steps : []).slice(0, 8).map(s => String(s).slice(0, 240)), tss: sport === "strength" ? Math.round(mins * .35) : sport === "other" ? 0 : Math.round(mins / 60 * (key ? .82 : .7) ** 2 * 100) });
+    }
+  }
+  return days;
+}
 async function makeAiPlan() {
   if (!sample) { $("#planStatus").textContent = "AI trenér funguje, když kokpit otevřeš v Claude."; return; }
   const btn = $("#aiPlanBtn"); btn.disabled = true; $("#planStatus").innerHTML = `<span class="thinking">Trenér sestavuje plán na týden, může to trvat i minutu…</span>`;
@@ -1233,14 +1276,7 @@ async function makeAiPlan() {
     `\n\nÚKOL: Vytvoř optimální tréninkový plán na týden ${auto.mon} až ${sun}. Vycházej z dat, fáze přípravy, připravenosti, slabin a cíle ${S.profile.weeklyHours} h/týden (zvyšuj postupně, max +10 % proti posledním týdnům). Dny před dneškem (${TODAY}) vyplň podle skutečně odtrénovaných aktivit. Každý trénink popiš konkrétně s mými zónami (tepy, tempa). Posilovnu ${S.profile.strengthGoal}× týdně s konkrétními cviky.\nOdpověz POUZE JSON objektem: {"note":"2–3 věty proč je plán takhle","days":[{"date":"YYYY-MM-DD","items":[{"sport":"swim|bike|run|strength|other","title":"krátký název","mins":60,"key":false,"steps":["krok 1","krok 2"]}]}]} – přesně 7 dní, den volna má prázdné items.`;
   try {
     const res = await sample.json(prompt, { tools: coachTools() });
-    const days = [...Array(7)].map((_, i) => ({ date: addDays(auto.mon, i), items: [] }));
-    for (const d of Array.isArray(res?.days) ? res.days : []) {
-      const day = days.find(x => x.date === String(d?.date)); if (!day || !Array.isArray(d.items)) continue;
-      for (const it of d.items.slice(0, 4)) {
-        const sport = ["swim", "bike", "run", "strength", "other"].includes(it?.sport) ? it.sport : "other", mins = clamp(Number(it?.mins) || 0, 0, 400), key = !!it?.key;
-        day.items.push({ sport, title: String(it?.title || SPORTS[sport]).slice(0, 80), mins, key, steps: (Array.isArray(it?.steps) ? it.steps : []).slice(0, 8).map(s => String(s).slice(0, 240)), tss: sport === "strength" ? Math.round(mins * .35) : sport === "other" ? 0 : Math.round(mins / 60 * (key ? .82 : .7) ** 2 * 100) });
-      }
-    }
+    const days = normalizePlanDays(res, auto.mon);
     if (!days.some(d => d.items.length)) throw { code: "invalid_json" };
     const doc = { mon: auto.mon, note: String(res.note || "").slice(0, 700), days, createdAt: new Date().toISOString() };
     S.aiPlan = doc; S.planMode = "ai"; try { localStorage.setItem("tk_planMode", "ai"); } catch (e) {}
@@ -1260,7 +1296,10 @@ function renderTodayWorkout() {
   if (!items.length) html += `<p class="rest" style="font-size:14px">Dnes je v plánu volno. Dej si 15 minut mobility, dobře se najez a jdi včas spát.</p>`;
   for (const it of items) {
     let adapt = "";
-    if (it.key && rd != null && rd < 55) { const alt = wo(it.sport === "swim" ? "swim_tech" : it.sport === "run" ? "run_easy" : "bike_easy", 40, "base"); adapt = `<div class="adapt bad"><b>Připravenost ${r0(rd)}/100, tělo potřebuje odpočinek.</b> Místo tohohle tréninku dej: ${esc(alt.title)} 40 min (${esc(alt.steps[0])}). Klíčový trénink přesuň na zítřek nebo pozítří.</div>`; }
+    const ciT = S.checkins[TODAY];
+    if (it.sport === "run" && ciT && ciT.shin >= 4) { const alt = wo("bike_easy", Math.max(40, it.mins), "base"); adapt = `<div class="adapt bad"><b>Holeně ${ciT.shin}/10, dnes neběhej.</b> Místo běhu dej ${esc(alt.title)} ${fmtDur(alt.mins)} (${esc(alt.steps[0])}) a 15 min prevence: zdvihy špiček 2× 15, lýtka vsedě 2× 15, pomalé výpony 2× 10.</div>`; }
+    else if (it.sport === "run" && ciT && ciT.shin >= 2) adapt = `<div class="adapt">Holeně ${ciT.shin}/10: běž jen v klidu, střídej 4 min běhu a 1 min chůze, měkký povrch. Když se bolest zhorší, přestaň.</div>`;
+    else if (it.key && rd != null && rd < 55) { const alt = wo(it.sport === "swim" ? "swim_tech" : it.sport === "run" ? "run_easy" : "bike_easy", 40, "base"); adapt = `<div class="adapt bad"><b>Připravenost ${r0(rd)}/100, tělo potřebuje odpočinek.</b> Místo tohohle tréninku dej: ${esc(alt.title)} 40 min (${esc(alt.steps[0])}). Klíčový trénink přesuň na zítřek nebo pozítří.</div>`; }
     else if (it.key && rd != null && rd < 70) adapt = `<div class="adapt">Připravenost ${r0(rd)}/100. Pokud se necítíš, zkrať hlavní sérii o třetinu a drž spodní hranice zón.</div>`;
     html += `<div class="wo"><i class="b-${esc(it.sport)}"></i><div><h3>${esc(it.title)}${it.key ? ` <span class="pill info" data-tip="key">klíčový</span>` : ""}</h3><div class="meta">${it.mins ? fmtDur(it.mins) : ""}${it.tss ? ` · ~${it.tss} TSS` : ""} · ${SPORTS[it.sport] || ""}</div>${it.steps?.length ? `<ol>${it.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}${it.fuel ? `<div class="fuel">${esc(it.fuel)}</div>` : ""}${adapt}</div></div>`;
   }
@@ -1406,15 +1445,6 @@ function renderRecoveryFactors() {
 /* ---------------- Coach (AI) ---------------- */
 const chat = [];
 let sample = null, ctl = null;
-const CHIPS = [
-  ["Uprav dnešní trénink", "Uprav mi dnešní trénink podle mé aktuální připravenosti. Napiš přesnou strukturu s mými zónami (tepy, tempa) a proč."],
-  ["Denní briefing", "Udělej mi denní briefing: jak na tom dnes jsem a co přesně mám dnes odtrénovat (disciplína, délka, intenzita, struktura)."],
-  ["Plán na týden", "Naplánuj mi příští týden (Po–Ne) včetně posilovny. Dej to jako tabulku Den | Disciplína | Trénink | Délka | Intenzita a pod ni 3 klíčové body."],
-  ["Analýza 4 týdnů", "Analyzuj posledních 28 dní: co se zlepšilo, co je slabina, rizika a 3 konkrétní změny."],
-  ["Připravenost na závod", "Jsem připraven na svůj cílový závod? Odhadni stav, rizika a co udělat do závodu včetně ladění."],
-  ["Posilovna pro triatlon", "Navrhni silový trénink pro mě na tuto fázi sezóny: cviky, série, opakování, a kam ho dát v týdnu."],
-  ["Výživa na závod", "Dej mi strategii výživy a pitného režimu pro můj závod (sacharidy g/h, tekutiny, sodík) a jak ji natrénovat."]
-];
 function coachContext() {
   const m = S.m, P = S.profile, L = m.last, w = m.todayW, f = v => v == null || !Number.isFinite(v) ? "?" : r1(v);
   const lines = [];
@@ -1434,6 +1464,10 @@ function coachContext() {
   lines.push(`POSTŘEHY KOKPITU: ` + m.insights.map(i => `[${i.sev}] ${i.title}: ${i.text}`).join(" | "));
   const recent = S.acts.filter(a => diffDays(a.date, TODAY) < 14 && diffDays(a.date, TODAY) >= 0).sort((a, b) => a.date.localeCompare(b.date));
   lines.push(`AKTIVITY 14 DNÍ: ` + (recent.map(a => `${a.date} ${a.sport} "${a.name}" ${r0(a.dur)} min, ${a.dist || 0} km, TSS ${r0(a.tss)}, tep ${a.hr || "?"}`).join("; ") || "žádné"));
+  const mem = S.memory.map((n, i) => `${i}. ${n.t}`).join(" | ");
+  lines.push(`PAMĚŤ TRENÉRA (trvalé poznámky o sportovci): ${mem || "zatím prázdná"}`);
+  const ci = Object.values(S.checkins).filter(c => diffDays(c.date, TODAY) < 7 && diffDays(c.date, TODAY) >= 0).sort((a, b) => a.date.localeCompare(b.date));
+  lines.push(`CHECK-IN (bolest holení/lýtek 0–10, energie 1–5, nohy): ` + (ci.map(c => `${c.date}: holeně ${c.shin ?? "?"}, energie ${c.energy ?? "?"}, nohy ${c.legs || "?"}${c.note ? `, „${c.note}“` : ""}`).join("; ") || "žádný za 7 dní") + (S.checkins[TODAY] ? "" : " (dnes ještě nevyplněn)"));
   return lines.join("\n");
 }
 function rulesTurn() {
@@ -1444,7 +1478,10 @@ Zásady:
 - Používej principy: polarizovaný trénink 80/20, progresivní přetížení max. +5–7 CTL/týden, odlehčovací týden po 2–3 týdnech, ladění před závodem, posilovna 2× týdně (mimo období ladění 1×).
 - Plány dávej jako markdown tabulku. Jinak krátké odstavce a odrážky. Max. ~250 slov, pokud nechci víc.
 - Při bolesti, nemoci nebo varovných příznacích doporuč lékaře/fyzioterapeuta.
-- Pro detaily můžeš použít nástroje get_activities, get_wellness a get_load.
+- Pro detaily použij nástroje get_activities, get_wellness, get_load, get_body a get_checkins.
+- Když ti řeknu něco trvalého o sobě (zranění, bolesti, dostupný čas, vybavení, preference, cíle), ulož to nástrojem remember. Neplatné poznámky smaž nástrojem forget.
+- Když řeknu, jak těžký byl trénink, zapiš to nástrojem set_rpe. Plán na týden ulož nástrojem save_week_plan, jen když o něj požádám nebo s ním souhlasím; pak napiš, že je uložený v kokpitu.
+- Při bolesti holení 4/10 a víc neplánuj ten den běh; nahraď ho kolem, plaváním nebo chůzí a doporuč prevenci (zdvihy špiček, lýtka vsedě, pomalé výpony).
 
 DATA Z KOKPITU:
 ${coachContext()}`;
@@ -1455,7 +1492,18 @@ const coachTools = () => [
   { name: "get_wellness", description: "Vrátí denní wellness data za posledních N dní (max 180): hrv (ms), rhr, sleep (h), sleepScore, bb (Body Battery), stress, weight.", inputSchema: { type: "object", properties: { days: { type: "number" } }, required: ["days"] },
     execute: i => { const d = clamp(Number(i.days) || 28, 1, 180); return S.well.filter(w => diffDays(w.date, TODAY) < d && diffDays(w.date, TODAY) >= 0); } },
   { name: "get_load", description: "Vrátí denní tréninkovou zátěž za posledních N dní (max 180): tss, ctl, atl, tsb, readiness, minuty podle sportu.", inputSchema: { type: "object", properties: { days: { type: "number" } }, required: ["days"] },
-    execute: i => { const d = clamp(Number(i.days) || 42, 1, 180); return S.m.days.slice(-d).map(x => ({ date: x.date, tss: r0(x.tss), ctl: r1(x.ctl), atl: r1(x.atl), tsb: r1(x.tsb), ready: Number.isFinite(x.ready) ? r0(x.ready) : null, min: x.sportMin })); } }
+    execute: i => { const d = clamp(Number(i.days) || 42, 1, 180); return S.m.days.slice(-d).map(x => ({ date: x.date, tss: r0(x.tss), ctl: r1(x.ctl), atl: r1(x.atl), tsb: r1(x.tsb), ready: Number.isFinite(x.ready) ? r0(x.ready) : null, min: x.sportMin })); } },
+  { name: "get_body", description: "Vrátí všechna měření složení těla z chytré váhy (hmotnost, tuk %, aktivní hmota, viscerální tuk, BMR, segmenty).", execute: () => S.body },
+  { name: "get_checkins", description: "Vrátí ranní check-iny za posledních N dní: shin (bolest holení/lýtek 0–10), energy (1–5), legs, note.", inputSchema: { type: "object", properties: { days: { type: "number" } } },
+    execute: i => Object.values(S.checkins).filter(c => diffDays(c.date, TODAY) < clamp(Number(i?.days) || 14, 1, 90)).sort((a, b) => a.date.localeCompare(b.date)) },
+  { name: "remember", description: "Uloží trvalou poznámku o sportovci do paměti trenéra (např. zranění, dostupné dny, vybavení, preference). Krátká věta. Vrací aktuální seznam.", inputSchema: { type: "object", properties: { note: { type: "string" } }, required: ["note"] },
+    execute: async i => { const t = String(i.note || "").trim().slice(0, 240); if (!t) throw new Error("prázdná poznámka"); if (!S.memory.some(n => n.t === t)) await saveMemory([...S.memory, { t, at: TODAY }]); return S.memory.map((n, k) => `${k}. ${n.t}`); } },
+  { name: "forget", description: "Smaže poznámku z paměti trenéra podle jejího čísla (index ze seznamu PAMĚŤ TRENÉRA).", inputSchema: { type: "object", properties: { index: { type: "number" } }, required: ["index"] },
+    execute: async i => { const k = Number(i.index); if (!S.memory[k]) throw new Error("taková poznámka není"); await saveMemory(S.memory.filter((_, j) => j !== k)); return S.memory.map((n, j) => `${j}. ${n.t}`); } },
+  { name: "set_rpe", description: "Zapíše náročnost (RPE 1–10) k tréninku. Trénink urči přes activity_id z get_activities, nebo přes date (YYYY-MM-DD) a sport. Zátěž se v kokpitu přepočítá.", inputSchema: { type: "object", properties: { activity_id: { type: "string" }, date: { type: "string" }, sport: { type: "string" }, rpe: { type: "number" } }, required: ["rpe"] },
+    execute: i => { const r = clamp(Math.round(Number(i.rpe)), 1, 10); const a = S.acts.find(x => x.id === i.activity_id) || S.acts.filter(x => x.date === String(i.date) && (!i.sport || x.sport === i.sport)).sort((x, y) => y.dur - x.dur)[0]; if (!a) throw new Error("trénink nenalezen"); setOverride(a.id, { rpe: r }); return `${a.date} ${a.name}: RPE ${r}, zátěž ${S.acts.find(x => x.id === a.id)?.tss} TSS`; } },
+  { name: "save_week_plan", description: "Uloží tréninkový plán na aktuální týden (pondělí–neděle) do kokpitu jako Plán od trenéra. days = 7 dní {date, items:[{sport: swim|bike|run|strength|other, title, mins, key, steps:[...]}]}.", inputSchema: { type: "object", properties: { note: { type: "string" }, days: { type: "array" } }, required: ["days"] },
+    execute: async i => { const mon = addDays(TODAY, -dowMon(TODAY)), days = normalizePlanDays(i, mon); if (!days.some(d => d.items.length)) throw new Error("plán je prázdný nebo má špatná data"); const doc = { mon, note: String(i.note || "").slice(0, 700), days, createdAt: new Date().toISOString() }; S.aiPlan = doc; S.planMode = "ai"; try { localStorage.setItem("tk_planMode", "ai"); } catch (e) {} renderPlan(); renderTodayWorkout(); if (S.db) await S.db.doc("coach/plan").set(doc); return "uloženo"; } }
 ];
 function md(src) {
   const lines = esc(src).split("\n"), out = []; let list = null, table = null;
@@ -1477,42 +1525,105 @@ function md(src) {
   }
   flush(); return out.join("");
 }
-function addMsg(role, html) { const d = document.createElement("div"); d.className = "msg " + role; if (role === "me") d.textContent = html; else d.innerHTML = html; $("#msgs").appendChild(d); $("#msgs").scrollTop = $("#msgs").scrollHeight; return d; }
+function addMsg(role, html, store) { const d = document.createElement("div"); d.className = "msg " + role; if (role === "me") d.textContent = html; else d.innerHTML = html; $("#msgs").appendChild(d); $("#msgs").scrollTop = $("#msgs").scrollHeight; return d; }
 const ERR = { not_granted: "Trenér nemá povolení. Povol ho v nabídce Oprávnění artefaktu.", rate_limited: "Moc dotazů najednou. Zkus to za chvíli.", prompt_too_large: "Moc dat na jeden dotaz. Zkus kratší otázku.", refused: "Na tohle trenér neodpoví. Zkus otázku přeformulovat.", session_expired: "Přihlášení vypršelo. Obnov stránku.", sampling_disabled: "AI je v tomhle zobrazení vypnutá." };
-async function ask(q) {
+let chatQueue = Promise.resolve();
+function saveChat() { if (!S.db) return; const msgs = chat.slice(-80).map(m => ({ r: m.role === "user" ? "u" : "a", t: m.content.slice(0, 12000) })); chatQueue = chatQueue.then(() => S.db.doc("coach/chat").set({ msgs, at: new Date().toISOString() })).catch(() => {}); }
+let memQueue = Promise.resolve();
+function saveMemory(notes) { S.memory = notes.slice(-40); renderMemory(); if (!S.db) { try { localStorage.setItem("tk_mem", JSON.stringify(S.memory)); } catch (e) {} return Promise.resolve(); } const snap = { notes: S.memory }; memQueue = memQueue.then(() => S.db.doc("coach/memory").set(snap)).catch(() => {}); return memQueue; }
+function renderMemory() {
+  $("#memCount").textContent = S.memory.length;
+  $("#memList").innerHTML = S.memory.length ? S.memory.map((n, i) => `<li><span>${esc(n.t)}</span><button type="button" class="linkbtn" data-forget="${i}" aria-label="Smazat poznámku">Smazat</button></li>`).join("") : `<li class="note">Zatím nic. Řekni trenérovi třeba „bolí mě holeně při běhu“ nebo „trénovat můžu Po, St, Pá a víkend“ a zapamatuje si to.</li>`;
+}
+async function ask(q, label) {
   q = q.trim(); if (!q || !sample || ctl) return;
-  addMsg("me", q); chat.push({ role: "user", content: q });
+  addMsg("me", label || q); chat.push({ role: "user", content: q });
   const bub = addMsg("ai", `<span class="thinking">Trenér přemýšlí…</span>`);
   ctl = new AbortController(); $("#sendBtn").hidden = true; $("#stopBtn").hidden = false;
-  const turns = chat.slice(-12); if (turns[0].role !== "user") turns.shift();
+  const turns = chat.slice(-14); while (turns.length && turns[0].role !== "user") turns.shift();
+  const tools = coachTools().map(t => ({ ...t, execute: async (i, c) => { $("#coachStatus").textContent = { remember: "Ukládám do paměti…", forget: "Mažu z paměti…", set_rpe: "Zapisuju náročnost…", save_week_plan: "Ukládám plán do kokpitu…" }[t.name] || "Dívám se do dat…"; try { return await t.execute(i, c); } finally { $("#coachStatus").textContent = ""; } } }));
   try {
-    const { text, truncated } = await sample([{ role: "user", content: rulesTurn() }, { role: "assistant", content: "Rozumím, mám tvoje data. Ptej se." }, ...turns], {
-      cache: false, signal: ctl.signal, tools: coachTools(),
+    const { text, truncated } = await sample([{ role: "user", content: rulesTurn() }, { role: "assistant", content: "Rozumím, mám tvoje data a paměť. Ptej se." }, ...turns], {
+      cache: false, signal: ctl.signal, tools,
       onText: ({ text }) => { bub.innerHTML = md(text); $("#msgs").scrollTop = $("#msgs").scrollHeight; }
     });
     bub.innerHTML = md(text) + (truncated ? `<p class="note">Odpověď byla zkrácena. Požádej o pokračování.</p>` : "");
-    chat.push({ role: "assistant", content: text });
+    chat.push({ role: "assistant", content: text }); saveChat();
   } catch (e) {
     const keep = e?.text ? md(e.text) : "";
     bub.innerHTML = keep + (e?.code === "cancelled" ? `<p class="note">Zastaveno.</p>` : `<p class="err">${esc(ERR[e?.code] || "Trenér teď neodpovídá. Zkus to znovu.")}</p>`);
-    if (e?.text) chat.push({ role: "assistant", content: e.text }); else chat.pop();
-  } finally { ctl = null; $("#sendBtn").hidden = false; $("#stopBtn").hidden = true; }
+    if (e?.text) { chat.push({ role: "assistant", content: e.text }); saveChat(); } else chat.pop();
+  } finally { ctl = null; $("#sendBtn").hidden = false; $("#stopBtn").hidden = true; $("#coachStatus").textContent = ""; }
 }
+/* Check-in */
+const LEGS = ["čerstvé", "v pohodě", "těžké", "bolavé"];
+function renderCheckin() {
+  const c = S.checkins[TODAY], el = $("#checkin");
+  if (c && !el.dataset.edit) { el.innerHTML = `<div class="ci-done"><span><b>Dnes:</b> holeně ${c.shin}/10 · energie ${c.energy}/5 · nohy ${esc(c.legs)}${c.note ? ` · ${esc(c.note)}` : ""}</span><button type="button" class="linkbtn" id="ciEdit">Upravit</button></div>`; return; }
+  const v = c || { shin: 0, energy: 3, legs: "v pohodě", note: "" };
+  el.innerHTML = `<form class="ci" id="ciForm"><b class="ci-t">Ranní check-in</b>
+    <label for="ciShin"><span data-tip="shin">Holeně a lýtka</span><select id="ciShin">${[...Array(11)].map((_, i) => `<option value="${i}"${v.shin === i ? " selected" : ""}>${i}${i === 0 ? " bez bolesti" : i >= 7 ? " silná" : ""}</option>`).join("")}</select></label>
+    <label for="ciEnergy">Energie<select id="ciEnergy">${[1, 2, 3, 4, 5].map(i => `<option value="${i}"${v.energy === i ? " selected" : ""}>${i}/5</option>`).join("")}</select></label>
+    <label for="ciLegs">Nohy<select id="ciLegs">${LEGS.map(l => `<option${v.legs === l ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+    <label for="ciNote" class="ci-note">Poznámka<input id="ciNote" maxlength="140" value="${esc(v.note || "")}" placeholder="např. špatně jsem spal"></label>
+    <button class="btn primary" type="submit">Uložit</button></form>`;
+}
+async function saveCheckin(c) {
+  S.checkins = { ...S.checkins, [c.date]: c }; delete $("#checkin").dataset.edit; render(); renderCheckin();
+  if (S.db) { try { await S.db.collection("checkin").doc(c.date).set(c); } catch (e) { $("#coachStatus").textContent = "Check-in se nepodařilo uložit."; } }
+  else { try { localStorage.setItem("tk_ci", JSON.stringify(S.checkins)); } catch (e) {} }
+}
+/* Full-screen coach mode (#kouc) */
+let briefDone = false;
+function applyRoute() {
+  const on = location.hash === "#kouc"; document.body.classList.toggle("coach-mode", on);
+  $("#coachFull").hidden = on; $("#coachBack").hidden = !on;
+  if (on) { scrollTo(0, 0); maybeBrief(); }
+}
+async function maybeBrief() {
+  if (briefDone || !sample || !S.db || S.source === "demo" || !document.body.classList.contains("coach-mode")) return;
+  briefDone = true;
+  try { const b = await S.db.doc("coach/brief").get(); if (b.exists && b.data()?.date === TODAY) return; } catch (e) { return; }
+  try { await S.db.doc("coach/brief").set({ date: TODAY }); } catch (e) {}
+  ask(`Ranní briefing na dnešek (${fmtDL(TODAY)}): jak na tom jsem podle HRV, spánku, formy${S.checkins[TODAY] ? " a mého check-inu" : ""}, co přesně dnes odtrénovat (struktura se zónami), co jíst a na co si dát pozor. Stručně, max. 150 slov.${S.checkins[TODAY] ? "" : " Připomeň mi vyplnit ranní check-in."}`, "Ranní briefing");
+}
+const CHIPS = [
+  ["Ranní briefing", "Udělej mi denní briefing: jak na tom dnes jsem a co přesně mám dnes odtrénovat (disciplína, délka, intenzita, struktura se zónami) a co jíst."],
+  ["Uprav dnešní trénink", "Uprav mi dnešní trénink podle mé aktuální připravenosti a check-inu. Napiš přesnou strukturu s mými zónami a proč."],
+  ["Naplánuj týden", "Naplánuj mi zbytek tohoto týdne (Po–Ne) podle dat, paměti a check-inů, včetně posilovny s prevencí holení. Ukaž ho jako tabulku a ulož ho do kokpitu."],
+  ["Jak bylo včera", "Zeptej se mě, jak náročné byly moje poslední neohodnocené tréninky, a po mé odpovědi jim zapiš RPE."],
+  ["Holeně", "Bolí mě holeně a lýtka při běhu. Jak mám upravit běh a jaký 15min prevenční program dělat?"],
+  ["Analýza 4 týdnů", "Analyzuj posledních 28 dní: co se zlepšilo, co je slabina, rizika a 3 konkrétní změny."],
+  ["Hubnutí", "Jak mi jde hubnutí a co upravit v jídle tento týden? Dej mi vzorový jídelníček na tréninkový den."],
+  ["Závod", "Jsem na dobré cestě na svůj závod? Odhadni stav, rizika a milníky na další 3 měsíce."]
+];
+let dict = null, dictBase = "";
 function initCoach() {
-  addMsg("ai", md(`Ahoj, jsem tvůj trenér. Vidím tvoji zátěž, HRV, spánek, zóny i plán na závod. Klikni na rychlou otázku dole nebo napiš vlastní.`));
+  addMsg("ai", md(`Ahoj, jsem tvůj trenér **Kouč**. Vidím tvoje tréninky, HRV, spánek, tělo i plán na závod a pamatuju si, co mi řekneš. Vyplň ranní check-in nahoře, nebo se rovnou ptej.`));
   $("#chips").innerHTML = CHIPS.map((c, i) => `<button type="button" data-chip="${i}">${c[0]}</button>`).join("");
-  $("#chips").addEventListener("click", e => { const b = e.target.closest("[data-chip]"); if (b) ask(CHIPS[+b.dataset.chip][1]); });
-  $("#composer").addEventListener("submit", e => { e.preventDefault(); const v = $("#q").value; $("#q").value = ""; autoGrow(); ask(v); });
+  $("#chips").addEventListener("click", e => { const b = e.target.closest("[data-chip]"); if (b) ask(CHIPS[+b.dataset.chip][1], CHIPS[+b.dataset.chip][0]); });
+  $("#composer").addEventListener("submit", e => { e.preventDefault(); const v = $("#q").value; $("#q").value = ""; dictBase = ""; autoGrow(); ask(v); });
   $("#q").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#composer").requestSubmit(); } });
   const autoGrow = () => { const t = $("#q"); t.style.height = "auto"; t.style.height = Math.min(140, t.scrollHeight) + "px"; };
   $("#q").addEventListener("input", autoGrow);
   $("#stopBtn").addEventListener("click", () => ctl?.abort());
   $("#insights").addEventListener("click", e => { const b = e.target.closest("[data-ask]"); if (!b) return; const it = S.m.insights[+b.dataset.ask]; document.getElementById("trener").scrollIntoView({ behavior: "smooth", block: "start" }); ask(it.ask); });
-  window.claude?.use?.("sample").then(s => {
-    sample = s;
-    if (!s) { $("#chips").hidden = true; $("#composer").hidden = true; addMsg("ai", `<p class="coach-off">AI trenér funguje, když kokpit otevřeš v Claude (claude.ai nebo aplikace). Dashboard a výpočty běží i bez něj.</p>`); }
+  $("#newChat").addEventListener("click", () => { chat.length = 0; $("#msgs").innerHTML = ""; addMsg("ai", md("Nový rozhovor. Paměť o tobě zůstává.")); saveChat(); });
+  $("#memList").addEventListener("click", e => { const b = e.target.closest("[data-forget]"); if (b) saveMemory(S.memory.filter((_, j) => j !== +b.dataset.forget)); });
+  $("#checkin").addEventListener("click", e => { if (e.target.id === "ciEdit") { $("#checkin").dataset.edit = "1"; renderCheckin(); } });
+  $("#checkin").addEventListener("submit", e => { e.preventDefault(); saveCheckin({ date: TODAY, shin: +$("#ciShin").value, energy: +$("#ciEnergy").value, legs: $("#ciLegs").value, note: $("#ciNote").value.trim().slice(0, 140) }); });
+  addEventListener("hashchange", applyRoute);
+  renderMemory(); renderCheckin(); applyRoute();
+  const off = () => { $("#chips").hidden = true; $("#composer").hidden = true; addMsg("ai", `<p class="coach-off">AI trenér funguje, když kokpit otevřeš v Claude (claude.ai nebo aplikace). Check-in a dashboard běží i bez něj.</p>`); };
+  if (!window.claude?.use) { off(); return; }
+  window.claude.use("sample").then(s => { sample = s; if (!s) off(); else maybeBrief(); }).catch(() => {});
+  window.claude.use("dictation").then(d => {
+    if (!d) return; dict = d; const mic = $("#micBtn"); mic.hidden = false;
+    d.onPartial(({ text }) => { $("#q").value = dictBase + text; });
+    d.onFinal(({ text }) => { dictBase += text + " "; $("#q").value = dictBase; });
+    d.onState(({ state, reason }) => { mic.classList.toggle("on", state === "listening"); mic.setAttribute("aria-pressed", state === "listening"); if (state === "idle" && reason === "not_granted") mic.hidden = true; });
+    mic.addEventListener("click", () => { if (mic.classList.contains("on")) { d.stop().catch(() => {}); return; } dictBase = $("#q").value ? $("#q").value + " " : ""; d.start().catch(err => { if (err?.code === "not_granted") mic.hidden = true; }); });
   }).catch(() => {});
-  if (!window.claude?.use) { $("#chips").hidden = true; $("#composer").hidden = true; addMsg("ai", `<p class="coach-off">AI trenér funguje, když kokpit otevřeš v Claude (claude.ai nebo aplikace).</p>`); }
 }
 
 /* ---------------- Import ---------------- */
@@ -1604,6 +1715,7 @@ function applyData() {
   else { const d = DEMO || (DEMO = genDemo()); S.acts = d.acts; S.well = S.userWell.length ? S.userWell : d.well; S.source = S.userWell.length ? "user" : "demo"; if (S.userWell.length) S.acts = d.acts; }
   S.acts = S.acts.map(effLoad);
   render();
+  maybeBrief();
 }
 let ovrQueue = Promise.resolve();
 function setOverride(id, patch) {
@@ -1786,6 +1898,7 @@ const GLOSS = {
   b_bmr: { t: "Bazální metabolismus", d: "Kolik energie tělo spálí v úplném klidu za den. Základ pro výpočet denního příjmu.", dir: "mid" },
   kcal: { t: "Denní energie", d: "Bazální metabolismus × 1,35 (běžný den) + výdej tréninku − deficit podle zvoleného tempa hubnutí. Deficit je plný ve dnech volna, 80 % v běžné tréninkové dny a poloviční při klíčových a dlouhých trénincích. Nikdy neklesne pod bazální metabolismus.", dir: "mid" },
   cut: { t: "Tempo hubnutí", d: "1 kg tuku ≈ 7 700 kcal. 0,8 kg týdně ≈ deficit 880 kcal denně. Bezpečné maximum pro sportovce je ~1 % hmotnosti týdně; rychleji už ztrácíš hlavně svaly a výkon.", dir: "mid", r: "Při rychlém tempu: bílkoviny 2,2–2,6 g/kg aktivní hmoty, 2× posilovna, sleduj HRV a spánek. Když připravenost klesne, kokpit deficit ten den sám sníží." },
+  shin: { t: "Bolest holení a lýtek", d: "0 = žádná, 10 = nejhorší. Při 2–3 běhej jen v klidu se střídáním chůze, od 4 výš dnes neběhej. Zapisuje se do kokpitu i trenérovi.", dir: "down" },
   rpe: { t: "Náročnost (RPE 1–10)", d: "Jak těžký trénink subjektivně byl: 1 = velmi lehce, 5 = středně, 7 = těžce, 10 = maximum. Kde tep nefunguje (posilovna, trenažér, plavání), počítá se zátěž podle RPE. Hodnota z Garminu se použije sama, tvoje hodnocení má přednost.", dir: "mid", r: "Zátěž = délka × intenzita podle RPE. Hodina na RPE 7 ≈ 75 TSS, na RPE 4 ≈ 45 TSS." },
   wOwn: { t: "Výkon na kole (W)", d: "Průměrné watty z trenažéru nebo aplikace. Když je zadáš, zátěž se spočítá z výkonu vůči FTP v profilu, což je nejpřesnější.", dir: "mid", r: "Hlídej, aby FTP v profilu odpovídalo wattům, jinak vyjde zátěž přehnaná." },
   load: { t: "Zátěž (TSS) a její zdroj", d: "Štítek říká, z čeho je zátěž spočítaná: W = watty, RPE = tvoje hodnocení, RPE Garmin = hodnocení z hodinek, TEP = tepová frekvence, ODHAD = posilovna bez hodnocení (RPE 6).", dir: "mid", dirText: "Nejpřesnější je W, pak RPE. Tep na trenažéru a v posilovně zátěž podhodnocuje." },
@@ -1853,12 +1966,15 @@ function initUI() {
   let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (S.m) { drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); } }, 120); });
   ro.observe($("#dash"));
 }
-function loadLocal() { try { S.ovr = JSON.parse(localStorage.getItem("tk_ovr") || "{}") || {}; S.body = JSON.parse(localStorage.getItem("tk_body") || "[]") || []; const p = JSON.parse(localStorage.getItem("tk_profile") || "null"); if (p) S.profile = { ...DEFAULT_PROFILE, ...p }; S.userActs = JSON.parse(localStorage.getItem("tk_acts") || "[]"); S.userWell = JSON.parse(localStorage.getItem("tk_well") || "[]"); } catch (e) {} }
+function loadLocal() { try { S.memory = JSON.parse(localStorage.getItem("tk_mem") || "[]") || []; S.checkins = JSON.parse(localStorage.getItem("tk_ci") || "{}") || {}; S.ovr = JSON.parse(localStorage.getItem("tk_ovr") || "{}") || {}; S.body = JSON.parse(localStorage.getItem("tk_body") || "[]") || []; const p = JSON.parse(localStorage.getItem("tk_profile") || "null"); if (p) S.profile = { ...DEFAULT_PROFILE, ...p }; S.userActs = JSON.parse(localStorage.getItem("tk_acts") || "[]"); S.userWell = JSON.parse(localStorage.getItem("tk_well") || "[]"); } catch (e) {} }
 async function initDB() {
   if (!window.claude?.use) return;
   const db = await window.claude.use("db").catch(() => null); if (!db) return;
   S.db = db; let got = { a: false, w: false };
   const timer = setTimeout(() => { if (!got.a) $("#importStatus").textContent = "Uložená data se zatím nepodařilo načíst. Zobrazuji, co je k dispozici."; }, 10000);
+  db.doc("coach/memory").onSnapshot(s => { const d = s.exists ? s.data() : null; S.memory = Array.isArray(d?.notes) ? d.notes.filter(n => n && typeof n.t === "string") : []; renderMemory(); }, () => {});
+  db.collection("checkin").onSnapshot(snap => { const o = {}; snap.docs.forEach(d => { const c = d.data(); if (c?.date) o[c.date] = c; }); S.checkins = o; if (!$("#checkin").dataset.edit) renderCheckin(); applyData(); }, () => {});
+  db.doc("coach/chat").get().then(s => { const d = s.exists ? s.data() : null; if (!Array.isArray(d?.msgs) || !d.msgs.length || chat.length) return; $("#msgs").innerHTML = ""; for (const m of d.msgs) { const role = m.r === "u" ? "user" : "assistant", t = String(m.t || ""); chat.push({ role, content: t }); addMsg(role === "user" ? "me" : "ai", role === "user" ? (t.length > 300 ? t.slice(0, 300) + "…" : t) : md(t)); } addMsg("ai", `<p class="note">Pokračujeme v rozhovoru.</p>`); }).catch(() => {});
   db.collection("body").onSnapshot(snap => { S.body = snap.docs.map(d => d.data()).filter(b => b && b.date && b.weight).sort((a, b) => a.date.localeCompare(b.date)); applyData(); }, () => {});
   db.doc("overrides/activities").onSnapshot(s => { const d = s.exists ? s.data() : null; S.ovr = d && d.items && typeof d.items === "object" ? d.items : {}; applyData(); }, () => {});
   db.doc("coach/plan").onSnapshot(s => { const d = s.exists ? s.data() : null; S.aiPlan = d && Array.isArray(d.days) && d.mon ? d : null; if (S.m) { renderPlan(); renderTodayWorkout(); } }, () => {});
