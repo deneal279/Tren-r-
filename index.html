@@ -289,6 +289,20 @@ body.coach-mode .coach{position:relative;top:0;height:calc(100dvh - 96px);min-he
 body.coach-mode .nav{display:none}
 @media (max-width:700px){body.coach-mode .coach{height:calc(100dvh - 130px)}}
 @media (max-width:560px){.ci{grid-template-columns:repeat(2,minmax(0,1fr))}.ci .ci-note{grid-column:1/-1}}
+/* Road to race */
+.road-head{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}
+@media (max-width:700px){.road-head{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.road-head div{background:var(--surface-2);border-radius:8px;padding:8px 11px}
+.road-head small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.road-head b{font-family:var(--font-display);font-size:26px;font-weight:600}
+.road-head span{display:block;font-size:12px;color:var(--muted)}
+.miles{display:flex;gap:8px;overflow-x:auto;margin-top:12px;padding-bottom:4px}
+.mile{flex:0 0 auto;min-width:112px;background:var(--surface-2);border-radius:8px;padding:8px 10px;border-top:3px solid var(--line)}
+.mile.done{border-top-color:var(--good)} .mile.now{border-top-color:var(--accent)}
+.mile small{display:block;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.mile b{font-family:var(--font-display);font-size:20px;font-weight:600}
+.mile span{display:block;font-size:11.5px;color:var(--muted);font-family:var(--font-mono)}
+.road-phase{opacity:.10} .road-label{font-size:10.5px;fill:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 /* Activity editing */
 select.rpe,input.watt{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12.5px}
 select.rpe{min-width:132px} input.watt{width:76px;font-family:var(--font-mono)}
@@ -435,6 +449,13 @@ tr.need select.rpe{border-color:var(--warn);color:var(--warn)}
       <div class="phase-dates" id="phaseDates"></div>
       <div class="legs" id="legs"></div>
       <div class="proj" id="proj"></div>
+    </section>
+    <section class="card c12">
+      <div class="card-head"><div><h2 data-tip="road">Cesta k závodu</h2><div class="sub" id="roadSub">Kondice (CTL) v čase: kde jsi, kam máš dojít a jak rychle</div></div><span id="roadPill"></span></div>
+      <div class="road-head" id="roadHead"></div>
+      <div class="chart" id="road"></div>
+      <div class="legend" style="margin-top:8px"><span data-tip="ctl"><i style="background:var(--ctl)"></i>Tvoje kondice</span><span data-tip="roadPlan"><i style="background:var(--good)"></i>Plán k cíli</span><span data-tip="roadProj"><i style="background:var(--muted)"></i>Když budeš trénovat jako teď</span><span><i style="background:var(--warn)"></i>Cílová úroveň</span></div>
+      <div class="miles" id="miles"></div>
     </section>
 
     <section class="card c8">
@@ -928,7 +949,7 @@ function render() {
   $("#srcText").textContent = demo ? "Ukázková data" : "Tvoje data";
   $("#todayDate").textContent = fmtDL(TODAY);
   renderToday(m); renderRace(m); renderKPIs(m); renderInsights(m);
-  renderPotential(); renderPlan(); renderTodayWorkout();
+  renderPotential(); renderRoad(); renderPlan(); renderTodayWorkout();
   drawPMC(); drawWeekly(); renderZones(m); drawRadar(); renderHeat(m); drawHRV(); drawRHR(); drawSleep(); renderActs();
   renderZoneTable(); renderRecords(); drawEfficiency(); renderMonthly(); renderRecoveryFactors(); renderBody();
   decorateTips();
@@ -1818,6 +1839,60 @@ function renderPotential() {
   $("#potNote").textContent = "Odhad vychází z tvých nejlepších výkonů a běžného zlepšení amatérů při pravidelném tréninku. Plavání v open water +4 % proti bazénu, kolo v závodě +6 % proti tréninku, běh po kole +7 % proti čerstvému. Čím víc venkovních tréninků s GPS, tím přesnější.";
 }
 
+
+/* ---------------- Road to race (CTL path) ---------------- */
+function roadModel() {
+  const P = S.profile, m = S.m; if (!P.raceDate || !m) return null;
+  const R = RACE[P.raceType] || RACE.olympic, T = R.ctl, race = P.raceDate, taperStart = addDays(race, -R.taper);
+  const days = m.days, byDate = {}; days.forEach(d => byDate[d.date] = d);
+  let a = P.planStart && byDate[P.planStart] ? P.planStart : TODAY.slice(0, 8) + "01"; if (!byDate[a]) a = days[0].date;
+  const ca = byDate[a].ctl, wk = Math.max(1, diffDays(a, taperStart) / 7), rate = (T - ca) / wk;
+  const plan = date => { const d = diffDays(a, date); if (d < 0) return null; if (date <= taperStart) return ca + rate * d / 7; const t = diffDays(taperStart, date) / Math.max(1, R.taper); return T - T * 0.06 * t; };
+  const last = m.last, wLeft = Math.max(1, diffDays(TODAY, taperStart) / 7), need = (T - last.ctl) / wLeft;
+  const avg = mean(days.slice(-28).map(d => d.tss)); let c = last.ctl; const proj = [];
+  for (let i = 1, n = diffDays(TODAY, race); i <= n; i++) { const t = n - i < R.taper ? avg * 0.55 : avg; c += (t - c) / 42; proj.push({ date: addDays(TODAY, i), v: c }); }
+  return { R, T, race, taperStart, a, ca, rate, plan, need, avg, proj, nowPlan: plan(TODAY), now: last.ctl };
+}
+function renderRoad() {
+  const X = roadModel(), el = $("#road");
+  if (!X) { el.innerHTML = `<p class="note">Nastav datum a typ závodu v sekci Data a nastavení.</p>`; $("#roadHead").innerHTML = ""; $("#miles").innerHTML = ""; return; }
+  const diff = X.now - (X.nowPlan ?? X.now), wkTSS = v => r0(v * 7);
+  $("#roadPill").innerHTML = `<span class="pill ${diff >= -2 ? "good" : diff >= -6 ? "warn" : "bad"}">${diff >= -2 ? "podle plánu" : diff >= -6 ? "mírně pozadu" : "pozadu"}</span>`;
+  $("#roadSub").textContent = `${X.R.label} ${fmtD(X.race)} · cílová kondice CTL ${X.T}, ladění od ${fmtD(X.taperStart)}`;
+  $("#roadHead").innerHTML = `<div><small data-tip="ctl">Teď</small><b>${r0(X.now)}</b><span>plán dnes ${r0(X.nowPlan ?? X.now)} (${diff >= 0 ? "+" : ""}${r0(diff)})</span></div>
+    <div><small>Cíl</small><b>${X.T}</b><span>zbývá +${r0(Math.max(0, X.T - X.now))} CTL</span></div>
+    <div><small data-tip="ramp">Potřebné tempo</small><b>+${cz(Math.max(0, X.need))}</b><span>CTL za týden ${X.need > 7 ? "(příliš rychle!)" : X.need > 4 ? "(náročné)" : "(zvládnutelné)"}</span></div>
+    <div><small data-tip="tss">Trénink teď</small><b>~${wkTSS(Math.max(X.now, 1) + 6 * Math.max(0, X.need))}</b><span>TSS týdně (teď děláš ~${r0(X.avg * 7)})</span></div>`;
+  // chart
+  const days = S.m.days.slice(-182), start = days[0].date, end = X.race, N = diffDays(start, end);
+  const W = Math.max(300, el.clientWidth || 800), H = W < 500 ? 240 : 300, m = { l: 34, r: 12, t: 16, b: 26 };
+  const ymax = niceTicks(0, Math.max(X.T * 1.12, ...days.map(d => d.ctl)), 5), hi = ymax[ymax.length - 1];
+  const x = date => m.l + diffDays(start, date) / N * (W - m.l - m.r), y = v => m.t + (hi - v) / hi * (H - m.t - m.b);
+  let svg = "";
+  const P = S.profile, total = 112, s0 = addDays(X.race, -total), seg = [["swim", "Základ", total - X.R.taper - 63], ["bike", "Rozvoj", 42], ["run", "Vrchol", 21], ["tsb", "Ladění", X.R.taper]];
+  let acc = s0 > TODAY ? TODAY : s0; seg[0][2] = diffDays(acc, addDays(s0, total - X.R.taper - 63));
+  for (const [c, lab, len] of seg) { const a = acc < start ? start : acc, b = addDays(acc, len); if (b > start && len > 0) { const wpx = x(b) - x(a); svg += `<rect class="road-phase" x="${x(a)}" y="${m.t}" width="${Math.max(0, wpx)}" height="${H - m.t - m.b}" fill="var(--${c})"/>${wpx > 46 ? `<text class="road-label" x="${(x(a) + x(b)) / 2}" y="${m.t + 12}" text-anchor="middle">${lab}</text>` : ""}`; } acc = b; }
+  svg += ymax.map(v => `<line class="gridl" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${m.l - 6}" y="${y(v) + 3.5}" text-anchor="end">${v}</text>`).join("");
+  svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(X.T)}" y2="${y(X.T)}" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="6 4"/><text class="ax" x="${m.l + 6}" y="${y(X.T) - 6}" style="fill:var(--warn)">cíl ${X.R.label} · CTL ${X.T}</text>`;
+  const planPts = []; for (let i = 0; i <= N; i += 3) { const d = addDays(start, i), v = X.plan(d); if (v != null) planPts.push([x(d), y(v)]); } const pe = X.plan(end); if (pe != null) planPts.push([x(end), y(pe)]);
+  svg += `<path d="${pathOf(planPts)}" fill="none" stroke="var(--good)" stroke-width="2" stroke-dasharray="7 5"/>`;
+  svg += `<path d="${pathOf([[x(TODAY), y(X.now)], ...X.proj.filter((_, i) => i % 3 === 0 || i === X.proj.length - 1).map(p => [x(p.date), y(p.v)])])}" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="3 4"/>`;
+  svg += `<path d="${pathOf(days.map(d => [x(d.date), y(d.ctl)]))}" fill="none" stroke="var(--ctl)" stroke-width="2.6"/>`;
+  svg += `<line x1="${x(TODAY)}" x2="${x(TODAY)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink)" stroke-width="1" opacity=".5"/><circle cx="${x(TODAY)}" cy="${y(X.now)}" r="5" fill="var(--ctl)"/><text class="ax" x="${x(TODAY) + 6}" y="${y(X.now) - 8}" style="fill:var(--ink);font-size:11.5px">teď ${r0(X.now)}</text>`;
+  const pl = X.proj[X.proj.length - 1]; if (pl) svg += `<circle cx="${x(pl.date)}" cy="${y(pl.v)}" r="3.5" fill="var(--muted)"/><text class="ax" x="${x(pl.date) - 6}" y="${y(pl.v) + 14}" text-anchor="end">${r0(pl.v)}</text>`;
+  svg += `<circle cx="${x(end)}" cy="${y(pe ?? X.T)}" r="5" fill="var(--good)"/><text class="ax" x="${x(end) - 6}" y="${y(pe ?? X.T) - 8}" text-anchor="end" style="fill:var(--good)">závod</text>`;
+  const every = Math.max(1, Math.ceil(34 / ((W - m.l - m.r) / (N / 30.4)))); let mi = 0;
+  for (let d = addDays(start.slice(0, 8) + "01", 0); d <= end; d = (() => { const t = parseISO(d); t.setMonth(t.getMonth() + 1); return iso(t); })()) if (d >= start && mi++ % every === 0) svg += `<text class="ax" x="${x(d)}" y="${H - 7}" text-anchor="middle">${parseISO(d).toLocaleDateString("cs-CZ", { month: "short" })}</text>`;
+  svg += `<line class="hoverline" y1="${m.t}" y2="${H - m.b}" style="display:none"/><rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Cesta kondice k závodu">${svg}</svg>`;
+  const steps = Math.ceil(N / 2), dOf = i => addDays(start, Math.min(N, i * 2)), byD = {}; days.forEach(d => byD[d.date] = d.ctl); const pj = {}; X.proj.forEach(p => pj[p.date] = p.v);
+  attachHover(el, el.querySelector("svg"), steps + 1, i => x(dOf(i)), i => { const d = dOf(i), pv = X.plan(d); return `<b>${fmtDL(d)}</b>${byD[d] != null ? `<div><span>Kondice</span><span>${r0(byD[d])}</span></div>` : ""}${pv != null ? `<div><span>Plán</span><span>${r0(pv)}</span></div>` : ""}${pj[d] != null ? `<div><span>Když jako teď</span><span>${r0(pj[d])}</span></div>` : ""}`; }, m, H);
+  // monthly milestones
+  const miles = []; let d = TODAY.slice(0, 8) + "01";
+  for (let k = 0; k < 12; k++) { const t = parseISO(d); t.setMonth(t.getMonth() + 1); d = iso(t); const md = d > X.race ? X.race : d; const v = X.plan(md); if (v == null) break; miles.push([md, v]); if (md === X.race) break; }
+  $("#miles").innerHTML = `<div class="mile now"><small>Teď</small><b>${r0(X.now)}</b><span>~${r0(X.avg * 7)} TSS/týd</span></div>` + miles.map(([dd, v], i) => `<div class="mile"><small>${dd === X.race ? "Závod" : parseISO(dd).toLocaleDateString("cs-CZ", { month: "long" })}</small><b>${r0(v)}</b><span>~${wkTSS(v + (dd <= X.taperStart ? 6 * X.rate : 0))} TSS/týd</span></div>`).join("");
+}
+
 /* ---------------- Tooltips (glossary) ---------------- */
 const LABEL_TIP = { "Kondice CTL": "ctl", "Únava ATL": "atl", "Forma TSB": "tsb", "Objem 7 dní": "hours7", "HRV 7 dní": "hrv", "HRV": "hrv", "Klidový tep": "rhr", "Spánek 7 dní": "sleep", "Spánek": "sleep", "Body Battery": "bb", "Kroky 7 dní": "steps",
   "Plavání": "rSwim", "Kolo": "rBike", "Běh": "rRun", "Síla": "rStr", "Aerobní báze": "rBase", "Intenzita": "rInt", "Regenerace": "rReg", "Pravidelnost": "rCons", "Tep": "lthr", "Kolo (výkon)": "ftp" };
@@ -1898,6 +1973,10 @@ const GLOSS = {
   b_bmr: { t: "Bazální metabolismus", d: "Kolik energie tělo spálí v úplném klidu za den. Základ pro výpočet denního příjmu.", dir: "mid" },
   kcal: { t: "Denní energie", d: "Bazální metabolismus × 1,35 (běžný den) + výdej tréninku − deficit podle zvoleného tempa hubnutí. Deficit je plný ve dnech volna, 80 % v běžné tréninkové dny a poloviční při klíčových a dlouhých trénincích. Nikdy neklesne pod bazální metabolismus.", dir: "mid" },
   cut: { t: "Tempo hubnutí", d: "1 kg tuku ≈ 7 700 kcal. 0,8 kg týdně ≈ deficit 880 kcal denně. Bezpečné maximum pro sportovce je ~1 % hmotnosti týdně; rychleji už ztrácíš hlavně svaly a výkon.", dir: "mid", r: "Při rychlém tempu: bílkoviny 2,2–2,6 g/kg aktivní hmoty, 2× posilovna, sleduj HRV a spánek. Když připravenost klesne, kokpit deficit ten den sám sníží." },
+  road: { t: "Cesta k závodu", d: "Modrá čára je tvoje kondice (CTL) za posledních 6 měsíců. Zelená čárkovaná je plán: rovnoměrný růst od začátku přípravy až k cílové úrovni před laděním. Šedá tečkovaná ukazuje, kam dojdeš, když budeš trénovat stejně jako posledních 28 dní. Oranžová čára je cílová kondice pro tvůj závod.", dir: "up", dirText: "Modrá na zelené nebo nad ní = jsi v plánu. Pod ní = přidej objem, ale max. o 10 % týdně." },
+  roadPlan: { t: "Plán k cíli", d: "Rovnoměrný růst kondice od začátku přípravy až k cílové úrovni v den, kdy začíná ladění. Pak kondice mírně klesne a forma vyroste.", dir: "mid" },
+  roadProj: { t: "Když budeš trénovat jako teď", d: "Projekce kondice, pokud zůstane tvoje průměrná zátěž z posledních 28 dní stejná až do závodu.", dir: "up" },
+  ramp: { t: "Tempo růstu kondice", d: "O kolik musí kondice (CTL) růst každý týden, abys cíl stihl. Bezpečně +3 až +5, nad +7 hrozí přetížení a zranění.", dir: "mid" },
   shin: { t: "Bolest holení a lýtek", d: "0 = žádná, 10 = nejhorší. Při 2–3 běhej jen v klidu se střídáním chůze, od 4 výš dnes neběhej. Zapisuje se do kokpitu i trenérovi.", dir: "down" },
   rpe: { t: "Náročnost (RPE 1–10)", d: "Jak těžký trénink subjektivně byl: 1 = velmi lehce, 5 = středně, 7 = těžce, 10 = maximum. Kde tep nefunguje (posilovna, trenažér, plavání), počítá se zátěž podle RPE. Hodnota z Garminu se použije sama, tvoje hodnocení má přednost.", dir: "mid", r: "Zátěž = délka × intenzita podle RPE. Hodina na RPE 7 ≈ 75 TSS, na RPE 4 ≈ 45 TSS." },
   wOwn: { t: "Výkon na kole (W)", d: "Průměrné watty z trenažéru nebo aplikace. Když je zadáš, zátěž se spočítá z výkonu vůči FTP v profilu, což je nejpřesnější.", dir: "mid", r: "Hlídej, aby FTP v profilu odpovídalo wattům, jinak vyjde zátěž přehnaná." },
@@ -1963,7 +2042,7 @@ function initUI() {
   const nav = [...document.querySelectorAll(".nav a")];
   const io = "IntersectionObserver" in window ? new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) nav.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id)); }, { rootMargin: "-40% 0px -55% 0px" }) : null;
   if (io) ["dnes", "zavod", "plan", "zatez", "profil", "vykon", "regenerace", "telo", "data", "trener"].forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
-  let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (S.m) { drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); } }, 120); });
+  let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (S.m) { drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); renderRoad(); } }, 120); });
   ro.observe($("#dash"));
 }
 function loadLocal() { try { S.memory = JSON.parse(localStorage.getItem("tk_mem") || "[]") || []; S.checkins = JSON.parse(localStorage.getItem("tk_ci") || "{}") || {}; S.ovr = JSON.parse(localStorage.getItem("tk_ovr") || "{}") || {}; S.body = JSON.parse(localStorage.getItem("tk_body") || "[]") || []; const p = JSON.parse(localStorage.getItem("tk_profile") || "null"); if (p) S.profile = { ...DEFAULT_PROFILE, ...p }; S.userActs = JSON.parse(localStorage.getItem("tk_acts") || "[]"); S.userWell = JSON.parse(localStorage.getItem("tk_well") || "[]"); } catch (e) {} }
