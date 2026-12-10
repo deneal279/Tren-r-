@@ -604,6 +604,21 @@ tr.need select.rpe{border-color:var(--warn);color:var(--warn)}
       <div class="status" id="bodyStatus"></div>
     </section>
 
+    <section class="card c7">
+      <div class="card-head"><div><h2 data-tip="wtrend">Vývoj hmotnosti</h2><div class="sub" id="wSub">Vážení, plán podle tempa hubnutí a cílové pásmo</div></div><span id="wPill"></span></div>
+      <div class="road-head" id="wHead" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
+      <div class="chart" id="wChart"></div>
+      <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>Vážení</span><span><i style="background:var(--good)"></i>Plán</span><span><i style="background:var(--muted)"></i>Trend</span><span><i class="sq" style="background:color-mix(in srgb,var(--good) 30%,transparent)"></i>Cílové pásmo</span></div>
+      <div class="insights" id="wIns" style="grid-template-columns:minmax(0,1fr);margin-top:12px"></div>
+    </section>
+    <section class="card c5">
+      <div class="card-head"><div><h2 data-tip="vo2w">VO2max a hubnutí</h2><div class="sub">Odhad podle hmotnosti a tréninku</div></div></div>
+      <div class="road-head" id="vHead" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+      <div class="chart" id="vChart"></div>
+      <div class="chart" id="vHist" style="margin-top:10px"></div>
+      <p class="note" id="vNote"></p>
+    </section>
+
     <div class="section-title" id="treninky"><h2>Poslední tréninky</h2></div>
     <section class="card c12">
       <p class="note" id="actsHint" style="margin:0 0 10px"></p>
@@ -951,7 +966,7 @@ function render() {
   renderToday(m); renderRace(m); renderKPIs(m); renderInsights(m);
   renderPotential(); renderRoad(); renderPlan(); renderTodayWorkout();
   drawPMC(); drawWeekly(); renderZones(m); drawRadar(); renderHeat(m); drawHRV(); drawRHR(); drawSleep(); renderActs();
-  renderZoneTable(); renderRecords(); drawEfficiency(); renderMonthly(); renderRecoveryFactors(); renderBody();
+  renderZoneTable(); renderRecords(); drawEfficiency(); renderMonthly(); renderRecoveryFactors(); renderBody(); renderWeight();
   decorateTips();
   fillProfileForm();
 }
@@ -1893,6 +1908,89 @@ function renderRoad() {
   $("#miles").innerHTML = `<div class="mile now"><small>Teď</small><b>${r0(X.now)}</b><span>~${r0(X.avg * 7)} TSS/týd</span></div>` + miles.map(([dd, v], i) => `<div class="mile"><small>${dd === X.race ? "Závod" : parseISO(dd).toLocaleDateString("cs-CZ", { month: "long" })}</small><b>${r0(v)}</b><span>~${wkTSS(v + (dd <= X.taperStart ? 6 * X.rate : 0))} TSS/týd</span></div>`).join("");
 }
 
+
+/* ---------------- Weight trend & VO2max ---------------- */
+function weightSeries() {
+  const map = {}; for (const w of S.well) if (w.weight) map[w.date] = w.weight; for (const b of S.body) if (b.weight) map[b.date] = b.weight;
+  return Object.entries(map).map(([date, w]) => ({ date, w })).sort((a, b) => a.date.localeCompare(b.date));
+}
+function weightModel() {
+  const P = S.profile, pts = weightSeries(), B = bodyLatest(), T = B ? bodyTarget(B) : null; if (!pts.length) return null;
+  const rate = Number(P.cutRate) || 0;
+  const ancD = P.cutStart || S.body[0]?.date || pts[pts.length - 1].date, anc = [...pts].reverse().find(p => p.date <= ancD) || pts[0];
+  const plan = date => { if (!rate) return null; const d = diffDays(anc.date, date); if (d < 0) return null; return Math.max(T ? T.lo : -Infinity, anc.w - rate * d / 7); };
+  const since = pts.filter(p => p.date >= anc.date), last = pts[pts.length - 1];
+  let slope = null; if (since.length >= 2 && diffDays(since[0].date, last.date) >= 7) { const xs = since.map(p => diffDays(anc.date, p.date)), ys = since.map(p => p.w), mx = mean(xs), my = mean(ys); slope = xs.reduce((a, x, i) => a + (x - mx) * (ys[i] - my), 0) / Math.max(1e-9, xs.reduce((a, x) => a + (x - mx) ** 2, 0)); }
+  const planEnd = rate && T ? addDays(anc.date, Math.ceil((anc.w - T.hi) / rate * 7)) : null;
+  const eta = slope && slope < 0 && T ? addDays(last.date, Math.ceil((last.w - T.hi) / -slope)) : null;
+  return { pts, anc, last, rate, plan, slope, T, planEnd, eta, age: diffDays(last.date, TODAY) };
+}
+function renderWeight() {
+  const X = weightModel(), el = $("#wChart");
+  if (!X) { el.innerHTML = `<p class="note">Zatím žádné vážení. Přidej měření v kartě Složení těla nebo mi pošli screenshot z váhy.</p>`; $("#wHead").innerHTML = ""; $("#wIns").innerHTML = ""; return; }
+  const wk = X.slope != null ? X.slope * 7 : null, planNow = X.plan(X.last.date);
+  $("#wHead").innerHTML = `<div><small>Poslední vážení</small><b>${cz(X.last.w)} kg</b><span>${fmtD(X.last.date)}${X.age === 1 ? " (včera)" : X.age > 1 ? ` (před ${X.age} dny)` : ""}</span></div>
+    <div><small>Tempo</small><b>${wk != null ? (wk > 0 ? "+" : "") + cz(wk) : "–"}</b><span>kg týdně${X.rate ? `, plán −${cz(X.rate)}` : ""}</span></div>
+    <div><small>Cíl</small><b>${X.T ? `${r0(X.T.lo)}–${r0(X.T.hi)}` : "–"}</b><span>${X.eta ? `podle trendu ${fmtD(X.eta)}` : X.planEnd ? `podle plánu ${fmtD(X.planEnd)}` : "kg"}</span></div>`;
+  $("#wPill").innerHTML = wk == null ? `<span class="pill info">málo dat</span>` : `<span class="pill ${wk <= -X.rate * 0.7 ? "good" : wk < 0 ? "warn" : "bad"}">${wk <= -X.rate * 0.7 ? "podle plánu" : wk < 0 ? "pomaleji" : "nehubneš"}</span>`;
+  const start = addDays(X.anc.date, -45) < X.pts[0].date ? X.pts[0].date : addDays(X.anc.date, -45), firstPt = X.pts.filter(p => p.date >= start);
+  const end = [X.planEnd ? addDays(X.planEnd, 21) : null, X.eta, addDays(TODAY, 42)].filter(Boolean).sort().pop(), N = Math.max(1, diffDays(start, end));
+  const W = Math.max(300, el.clientWidth || 600), H = 230, m = { l: 38, r: 12, t: 12, b: 24 };
+  const ys = [...firstPt.map(p => p.w), X.T?.lo - 2, X.anc.w + 1].filter(Number.isFinite), tk = niceTicks(Math.min(...ys), Math.max(...ys), 4), lo = tk[0], hi = tk[tk.length - 1];
+  const x = d => m.l + diffDays(start, d) / N * (W - m.l - m.r), y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  let svg = tk.map(v => `<line class="gridl" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${m.l - 6}" y="${y(v) + 3.5}" text-anchor="end">${v}</text>`).join("");
+  if (X.T) svg += `<rect x="${m.l}" y="${y(X.T.hi)}" width="${W - m.l - m.r}" height="${y(X.T.lo) - y(X.T.hi)}" fill="var(--good)" opacity=".14"/><text class="ax" x="${m.l + 6}" y="${y(X.T.hi) - 5}" style="fill:var(--good)">cíl ${r0(X.T.lo)}–${r0(X.T.hi)} kg</text>`;
+  if (X.rate) { const pp = []; for (let d = X.anc.date; d <= end; d = addDays(d, 7)) pp.push([x(d), y(X.plan(d))]); pp.push([x(end), y(X.plan(end))]); svg += `<path d="${pathOf(pp)}" fill="none" stroke="var(--good)" stroke-width="2" stroke-dasharray="7 5"/>`; }
+  if (X.slope != null) { const e2 = X.eta && X.eta < end ? X.eta : end; svg += `<path d="${pathOf([[x(X.anc.date), y(X.anc.w)], [x(e2), y(X.anc.w + X.slope * diffDays(X.anc.date, e2))]])}" fill="none" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="3 4"/>`; }
+  if (firstPt.length > 1) svg += `<path d="${pathOf(firstPt.map(p => [x(p.date), y(p.w)]))}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  svg += firstPt.map(p => `<circle cx="${x(p.date)}" cy="${y(p.w)}" r="4" fill="var(--accent)"/>`).join("");
+  svg += `<line x1="${x(TODAY)}" x2="${x(TODAY)}" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink)" opacity=".4"/><text class="ax" x="${x(TODAY) + 4}" y="${H - m.b - 4}">dnes</text>`;
+  const every = Math.max(1, Math.ceil(40 / ((W - m.l - m.r) / (N / 30.4)))); let mi = 0;
+  for (let d = start.slice(0, 8) + "01"; d <= end; d = (() => { const t = parseISO(d); t.setMonth(t.getMonth() + 1); return iso(t); })()) if (d >= start && mi++ % every === 0) svg += `<text class="ax" x="${x(d)}" y="${H - 6}" text-anchor="middle">${parseISO(d).toLocaleDateString("cs-CZ", { month: "short" })}</text>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Vývoj hmotnosti">${svg}</svg>`;
+  // insights
+  const ins = [], B = bodyLatest(), bs = S.body;
+  if (X.age >= 7) ins.push(["warn", `Poslední vážení před ${X.age} dny`, "Zvaž se 1× týdně ve stejný den ráno nalačno a pošli screenshot nebo zadej měření v kartě Složení těla. Bez vážení nejde poznat, jestli deficit funguje."]);
+  if (wk != null) {
+    const pct = -wk / X.last.w * 100;
+    if (pct > 1.1) ins.push(["bad", "Hubneš moc rychle", `${cz(-wk)} kg týdně je ${cz(pct)} % hmotnosti. Nad ~1 % týdně jde dolů i svalová hmota. Přidej 200–300 kcal hlavně ze sacharidů kolem tréninku.`]);
+    else if (wk <= -X.rate * 0.7) ins.push(["good", "Hubnutí jde podle plánu", `${cz(-wk)} kg týdně. ${X.eta ? `Do cílového pásma dojdeš kolem ${fmtD(X.eta)}` : ""}`]);
+    else if (wk < 0) ins.push(["warn", "Hubneš pomaleji než plán", `${cz(-wk)} kg týdně místo ${cz(X.rate)}. Zkontroluj porce a tekuté kalorie, případně uber 150 kcal denně ve dnech volna.`]);
+    else ins.push(["bad", "Hmotnost neklesá", "Za poslední období váha neklesla. Uber ~200 kcal denně ve dnech volna a hlídej víkendy a tekuté kalorie. Kolísání o 1–2 kg kvůli vodě je normální, rozhoduje trend."]);
+  }
+  const bf = bs.filter(x => x.ffm && x.fatKg);
+  if (bf.length >= 2) { const a = bf[0], b = bf[bf.length - 1]; { const df = b.fatKg - a.fatKg, dl = b.ffm - a.ffm; ins.push([dl < -1 && df > -1 ? "bad" : df < 0 && dl > -0.8 ? "good" : "warn", "Z čeho jde hmotnost dolů", `Od ${fmtD(a.date)}: tuk ${df > 0 ? "+" : ""}${cz(df)} kg, aktivní hmota ${dl > 0 ? "+" : ""}${cz(dl)} kg. ${dl < -1 ? "Ztrácíš i svaly, zvyš bílkoviny a nesnižuj posilovnu." : "Jde dolů hlavně tuk, přesně tak to má být."}`]); } }
+  if (!ins.length) ins.push(["info", "Graf se bude plnit", "Po 2–3 týdnech pravidelného vážení tu uvidíš skutečné tempo hubnutí, trend a odhad, kdy dojdeš do cíle."]);
+  $("#wIns").innerHTML = ins.map(([sev, t, d]) => `<div class="ins ${sev}"><div><h3>${t}</h3><p>${d}</p></div></div>`).join("");
+  renderVo2(X);
+}
+const VO2CAT = [[0, "slabá"], [33, "podprůměrná"], [37, "průměrná"], [42, "dobrá"], [46, "výborná"], [52, "elitní"]];
+const vo2cat = v => [...VO2CAT].reverse().find(c => v >= c[0])[1];
+function renderVo2(X) {
+  const hist = S.well.filter(w => w.vo2max).map(w => ({ date: w.date, v: w.vo2max }));
+  const el = $("#vChart");
+  if (!hist.length || !X) { el.innerHTML = `<p class="note">VO2max z Garminu zatím chybí. Měří se při venkovním běhu s tepem.</p>`; $("#vHead").innerHTML = ""; $("#vHist").innerHTML = ""; $("#vNote").textContent = ""; return; }
+  const v0 = hist[hist.length - 1].v, w0 = X.last.w, T = X.T, wEnd = T ? T.lo : w0 - 10, R = RACE[S.profile.raceType] || RACE.olympic;
+  const g = clamp(0.004 * Math.max(0, R.ctl - S.m.last.ctl), 0, 0.10);
+  const onlyW = w => v0 * w0 / w, withT = w => onlyW(w) * (1 + g * clamp((w0 - w) / Math.max(1, w0 - wEnd), 0, 1));
+  $("#vHead").innerHTML = `<div><small>Teď (Garmin)</small><b>${v0}</b><span>${vo2cat(v0)} · ${cz(w0)} kg</span></div><div><small>V cíli ${r0(wEnd)} kg</small><b>${r1(onlyW(wEnd)).toLocaleString("cs-CZ")}–${r1(withT(wEnd)).toLocaleString("cs-CZ")}</b><span>${vo2cat(onlyW(wEnd))} až ${vo2cat(withT(wEnd))}</span></div>`;
+  const W = Math.max(260, el.clientWidth || 400), H = 200, m = { l: 34, r: 12, t: 12, b: 26 }, wMin = Math.min(wEnd, w0 - 1) - 2;
+  const vmax = withT(wMin) + 1, vmin = Math.min(v0, ...hist.map(h => h.v)) - 2, tk = niceTicks(vmin, vmax, 4), lo = tk[0], hi = tk[tk.length - 1];
+  const x = w => m.l + (w0 - w) / (w0 - wMin) * (W - m.l - m.r), y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  let svg = "";
+  for (let i = 0; i < VO2CAT.length; i++) { const a = Math.max(lo, VO2CAT[i][0]), b = Math.min(hi, VO2CAT[i + 1]?.[0] ?? 99); if (b > a) svg += `<rect x="${m.l}" y="${y(b)}" width="${W - m.l - m.r}" height="${y(a) - y(b)}" fill="var(--${["bad", "warn", "muted", "info", "good", "good"][i]})" opacity="${i % 2 ? .06 : .1}"/><text class="ax" x="${W - m.r - 4}" y="${y(b) + 11}" text-anchor="end">${VO2CAT[i][1]}</text>`; }
+  svg += tk.map(v => `<text class="ax" x="${m.l - 6}" y="${y(v) + 3.5}" text-anchor="end">${v}</text>`).join("");
+  const steps = [...Array(21)].map((_, i) => w0 - (w0 - wMin) * i / 20);
+  svg += `<path d="${pathOf(steps.map(w => [x(w), y(onlyW(w))]))}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  svg += `<path d="${pathOf(steps.map(w => [x(w), y(withT(w))]))}" fill="none" stroke="var(--good)" stroke-width="2" stroke-dasharray="6 4"/>`;
+  if (T) svg += `<rect x="${x(T.hi)}" y="${m.t}" width="${x(T.lo) - x(T.hi)}" height="${H - m.t - m.b}" fill="var(--good)" opacity=".1"/>`;
+  svg += `<circle cx="${x(w0)}" cy="${y(v0)}" r="5" fill="var(--accent)"/><text class="ax" x="${x(w0) + 6}" y="${y(v0) - 7}" style="fill:var(--ink)">teď ${v0}</text>`;
+  for (let w = Math.ceil(wMin); w <= Math.floor(w0); w += Math.max(2, Math.round((w0 - wMin) / 6))) svg += `<text class="ax" x="${x(w)}" y="${H - 8}" text-anchor="middle">${w} kg</text>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="VO2max podle hmotnosti">${svg}</svg>`;
+  lineChart($("#vHist"), { data: S.m.days.slice(-120).map(d => ({ date: d.date, v: d.w?.vo2max })), H: 130, label: "Vývoj VO2max", title: "Vývoj VO2max (Garmin)", series: [{ key: "v", color: "accent", dots: true }], tip: d => `<div><span>VO2max</span><span>${d.v ?? "–"}</span></div>` });
+  $("#vNote").innerHTML = `<span style="color:var(--accent)">Plná čára</span>: jen vliv hubnutí (stejná kondice, méně kil). <span style="color:var(--good)">Čárkovaná</span>: hubnutí + tréninkový pokrok k cílové kondici (+${r0(g * 100)} %). Každých −5 kg ≈ +${cz(onlyW(w0 - 5) - v0)} ml/kg/min. Odhad Garminu z běhu, orientační.`;
+}
+
 /* ---------------- Tooltips (glossary) ---------------- */
 const LABEL_TIP = { "Kondice CTL": "ctl", "Únava ATL": "atl", "Forma TSB": "tsb", "Objem 7 dní": "hours7", "HRV 7 dní": "hrv", "HRV": "hrv", "Klidový tep": "rhr", "Spánek 7 dní": "sleep", "Spánek": "sleep", "Body Battery": "bb", "Kroky 7 dní": "steps",
   "Plavání": "rSwim", "Kolo": "rBike", "Běh": "rRun", "Síla": "rStr", "Aerobní báze": "rBase", "Intenzita": "rInt", "Regenerace": "rReg", "Pravidelnost": "rCons", "Tep": "lthr", "Kolo (výkon)": "ftp" };
@@ -1973,6 +2071,8 @@ const GLOSS = {
   b_bmr: { t: "Bazální metabolismus", d: "Kolik energie tělo spálí v úplném klidu za den. Základ pro výpočet denního příjmu.", dir: "mid" },
   kcal: { t: "Denní energie", d: "Bazální metabolismus × 1,35 (běžný den) + výdej tréninku − deficit podle zvoleného tempa hubnutí. Deficit je plný ve dnech volna, 80 % v běžné tréninkové dny a poloviční při klíčových a dlouhých trénincích. Nikdy neklesne pod bazální metabolismus.", dir: "mid" },
   cut: { t: "Tempo hubnutí", d: "1 kg tuku ≈ 7 700 kcal. 0,8 kg týdně ≈ deficit 880 kcal denně. Bezpečné maximum pro sportovce je ~1 % hmotnosti týdně; rychleji už ztrácíš hlavně svaly a výkon.", dir: "mid", r: "Při rychlém tempu: bílkoviny 2,2–2,6 g/kg aktivní hmoty, 2× posilovna, sleduj HRV a spánek. Když připravenost klesne, kokpit deficit ten den sám sníží." },
+  wtrend: { t: "Vývoj hmotnosti", d: "Body jsou vážení (váha i Garmin). Zelená čárkovaná je plán podle zvoleného tempa hubnutí, šedá tečkovaná skutečný trend z tvých vážení, zelené pásmo je cílová hmotnost pro 18–20 % tuku. Denní výkyvy o 1–2 kg jsou voda, rozhoduje trend.", dir: "down", dirText: "Trend pod plánem nebo na něm = dobře. Nad ~1 % hmotnosti týdně = moc rychle." },
+  vo2w: { t: "VO2max a hubnutí", d: "VO2max je kyslík na kilogram hmotnosti (ml/kg/min). Když zhubneš a srdce a svaly zvládnou stejně kyslíku, VO2max vzroste úměrně úbytku kil. Trénink k tomu přidá zlepšení samotné kondice.", dir: "up", r: "Muži 20–29 let: 37–42 průměr, 42–46 dobrá, 46–52 výborná, nad 52 elitní." },
   road: { t: "Cesta k závodu", d: "Modrá čára je tvoje kondice (CTL) za posledních 6 měsíců. Zelená čárkovaná je plán: rovnoměrný růst od začátku přípravy až k cílové úrovni před laděním. Šedá tečkovaná ukazuje, kam dojdeš, když budeš trénovat stejně jako posledních 28 dní. Oranžová čára je cílová kondice pro tvůj závod.", dir: "up", dirText: "Modrá na zelené nebo nad ní = jsi v plánu. Pod ní = přidej objem, ale max. o 10 % týdně." },
   roadPlan: { t: "Plán k cíli", d: "Rovnoměrný růst kondice od začátku přípravy až k cílové úrovni v den, kdy začíná ladění. Pak kondice mírně klesne a forma vyroste.", dir: "mid" },
   roadProj: { t: "Když budeš trénovat jako teď", d: "Projekce kondice, pokud zůstane tvoje průměrná zátěž z posledních 28 dní stejná až do závodu.", dir: "up" },
@@ -2042,7 +2142,7 @@ function initUI() {
   const nav = [...document.querySelectorAll(".nav a")];
   const io = "IntersectionObserver" in window ? new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) nav.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id)); }, { rootMargin: "-40% 0px -55% 0px" }) : null;
   if (io) ["dnes", "zavod", "plan", "zatez", "profil", "vykon", "regenerace", "telo", "data", "trener"].forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
-  let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (S.m) { drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); renderRoad(); } }, 120); });
+  let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (S.m) { drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); renderRoad(); renderWeight(); } }, 120); });
   ro.observe($("#dash"));
 }
 function loadLocal() { try { S.memory = JSON.parse(localStorage.getItem("tk_mem") || "[]") || []; S.checkins = JSON.parse(localStorage.getItem("tk_ci") || "{}") || {}; S.ovr = JSON.parse(localStorage.getItem("tk_ovr") || "{}") || {}; S.body = JSON.parse(localStorage.getItem("tk_body") || "[]") || []; const p = JSON.parse(localStorage.getItem("tk_profile") || "null"); if (p) S.profile = { ...DEFAULT_PROFILE, ...p }; S.userActs = JSON.parse(localStorage.getItem("tk_acts") || "[]"); S.userWell = JSON.parse(localStorage.getItem("tk_well") || "[]"); } catch (e) {} }
