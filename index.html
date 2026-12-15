@@ -303,6 +303,19 @@ body.coach-mode .nav{display:none}
 .mile b{font-family:var(--font-display);font-size:20px;font-weight:600}
 .mile span{display:block;font-size:11.5px;color:var(--muted);font-family:var(--font-mono)}
 .road-phase{opacity:.10} .road-label{font-size:10.5px;fill:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+/* Sleep */
+.habits{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.habits label{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border:1px solid var(--line);border-radius:99px;font-size:12.5px;cursor:pointer;background:var(--surface-2)}
+.habits label.neg:has(input:checked){border-color:var(--warn);color:var(--warn)}
+.habits label.pos:has(input:checked){border-color:var(--good);color:var(--good)}
+.habits input{accent-color:var(--accent)}
+.dow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;align-items:end;height:130px}
+.dow div{display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;font-size:11.5px;color:var(--muted)}
+.dow i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--strength)}
+.dow b{font-family:var(--font-mono);font-weight:500;color:var(--ink);font-size:12px}
+.timeline{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.timeline li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;font-size:13px;align-items:baseline}
+.timeline li b{font-family:var(--font-mono);font-weight:500;color:var(--accent)}
 /* Activity editing */
 select.rpe,input.watt{background:var(--surface-2);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font-size:12.5px}
 select.rpe{min-width:132px} input.watt{width:76px;font-family:var(--font-mono)}
@@ -412,6 +425,7 @@ tr.need select.rpe{border-color:var(--warn);color:var(--warn)}
       <a href="#profil">Radar</a>
       <a href="#vykon">Výkon</a>
       <a href="#regenerace">Regenerace</a>
+      <a href="#spanek">Spánek</a>
       <a href="#telo">Tělo</a>
       <a href="#trener">Trenér</a>
       <a href="#data">Data</a>
@@ -582,6 +596,47 @@ tr.need select.rpe{border-color:var(--warn);color:var(--warn)}
       <div class="cmp" id="factorsCmp"></div>
     </section>
 
+    <div class="section-title" id="spanek"><h2>Spánek</h2><span class="note" id="slRange"></span></div>
+    <section class="card c12">
+      <div class="card-head"><div><h2 data-tip="sleepA">Analýza spánku</h2><div class="sub">Posledních 30 nocí z hodinek</div></div><span id="slPill"></span></div>
+      <div class="road-head" id="slHead"></div>
+      <div class="chart" id="slChart"></div>
+      <div class="legend" style="margin-top:6px"><span><i class="sq" style="background:var(--good)"></i>Skóre 80+</span><span><i class="sq" style="background:var(--warn)"></i>60–79</span><span><i class="sq" style="background:var(--bad)"></i>pod 60</span><span><i style="background:var(--ink);opacity:.5"></i>Cíl</span></div>
+      <div class="body-grid">
+        <div><h3 class="bh" data-tip="sleepDow">Podle dne v týdnu</h3><div id="slDow"></div></div>
+        <div><h3 class="bh">Co ti pomáhá a co škodí</h3><div id="slHabits"></div></div>
+      </div>
+    </section>
+    <section class="card c6">
+      <div class="card-head"><div><h2 data-tip="sleepLog">Spánkový deník</h2><div class="sub">Zapiš noc: kdy jsi šel spát, kdy vstal a co bylo večer</div></div></div>
+      <form id="slForm" class="slform">
+        <div class="form" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <label for="sl_date">Ráno dne<input id="sl_date" type="date" required></label>
+          <label for="sl_bed">Šel jsem spát<input id="sl_bed" type="time" required></label>
+          <label for="sl_wake">Vstal jsem<input id="sl_wake" type="time" required></label>
+        </div>
+        <div class="habits" id="slChecks"></div>
+        <label class="note" for="sl_note" style="display:flex;flex-direction:column;gap:4px;margin-top:8px">Poznámka<input id="sl_note" maxlength="140" placeholder="např. budil jsem se, teplo v ložnici" style="border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:var(--surface-2);color:var(--ink)"></label>
+        <div class="row" style="margin-top:10px"><button class="btn primary" type="submit">Uložit noc</button><span class="note" id="slStatus"></span></div>
+      </form>
+      <div class="tbl-scroll" style="margin-top:12px"><table id="slLog"></table></div>
+    </section>
+    <section class="card c6">
+      <div class="card-head"><div><h2 data-tip="sleepRoutine">Moje rutina</h2><div class="sub">Cílové časy a večerní kroky. Kokpit ti z nich spočítá plán večera.</div></div><button class="btn" id="slAsk" type="button">Vylepšit s Koučem</button></div>
+      <form id="rtForm">
+        <div class="form" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <label for="rt_bed">Spát v<input id="rt_bed" type="time"></label>
+          <label for="rt_wake">Vstávat v<input id="rt_wake" type="time"></label>
+          <label style="justify-content:flex-end"><button class="btn primary" type="submit">Uložit rutinu</button></label>
+        </div>
+        <label class="note" for="rt_steps" style="display:flex;flex-direction:column;gap:4px;margin-top:8px">Moje večerní kroky (každý na řádek)<textarea id="rt_steps" rows="4" style="border:1px solid var(--line);border-radius:7px;padding:7px 9px;background:var(--surface-2);color:var(--ink);resize:vertical"></textarea></label>
+      </form>
+      <h3 class="bh" style="margin-top:14px">Plán dnešního večera</h3>
+      <ol class="timeline" id="rtPlan"></ol>
+      <h3 class="bh" style="margin-top:14px">Co vylepšit</h3>
+      <div class="insights" id="slTips" style="grid-template-columns:minmax(0,1fr)"></div>
+    </section>
+
     <div class="section-title" id="telo"><h2>Složení těla</h2><span class="note" id="bodyDate"></span></div>
     <section class="card c12">
       <div class="card-head"><div><h2 data-tip="body">Složení těla</h2><div class="sub">Z chytré váhy (InBody a podobné). Tuk, svaly, viscerální tuk a cílová hmotnost pro triatlon.</div></div><button class="btn" id="bodyAsk" type="button">Rozebrat s trenérem</button></div>
@@ -722,7 +777,7 @@ const RACE = {
 const DEFAULT_PROFILE = { name: "Sportovec", pSwim: "", pBike: "", pRun: "", prSwimKm: "", prRideKm: "", prRun10: "", cutRate: 0.3, maxHr: 188, restHr: 46, lthr: 0, weight: 0, ftp: 250, runPace: "4:45", css: "1:45", weeklyHours: 10, strengthGoal: 2, raceType: "70.3", raceName: "Ironman 70.3", raceDate: addDays(TODAY, 68) };
 
 const S = { profile: { ...DEFAULT_PROFILE }, userActs: [], userWell: [], acts: [], well: [], source: "demo", range: 90, m: null, actsShown: 12, db: null };
-S.aiPlan = null; S.planMode = "auto"; S.ovr = {}; S.body = []; S.memory = []; S.checkins = {};
+S.aiPlan = null; S.planMode = "auto"; S.ovr = {}; S.body = []; S.memory = []; S.checkins = {}; S.sleeplog = {};
 try { const r = localStorage.getItem("tk_range"); if (r) S.range = +r || 90; S.planMode = localStorage.getItem("tk_planMode") || "auto"; } catch (e) {}
 
 /* ---------------- Demo data ---------------- */
@@ -966,7 +1021,7 @@ function render() {
   renderToday(m); renderRace(m); renderKPIs(m); renderInsights(m);
   renderPotential(); renderRoad(); renderPlan(); renderTodayWorkout();
   drawPMC(); drawWeekly(); renderZones(m); drawRadar(); renderHeat(m); drawHRV(); drawRHR(); drawSleep(); renderActs();
-  renderZoneTable(); renderRecords(); drawEfficiency(); renderMonthly(); renderRecoveryFactors(); renderBody(); renderWeight();
+  renderZoneTable(); renderRecords(); drawEfficiency(); renderMonthly(); renderRecoveryFactors(); renderBody(); renderWeight(); renderSleep();
   decorateTips();
   fillProfileForm();
 }
@@ -1500,6 +1555,7 @@ function coachContext() {
   lines.push(`POSTŘEHY KOKPITU: ` + m.insights.map(i => `[${i.sev}] ${i.title}: ${i.text}`).join(" | "));
   const recent = S.acts.filter(a => diffDays(a.date, TODAY) < 14 && diffDays(a.date, TODAY) >= 0).sort((a, b) => a.date.localeCompare(b.date));
   lines.push(`AKTIVITY 14 DNÍ: ` + (recent.map(a => `${a.date} ${a.sport} "${a.name}" ${r0(a.dur)} min, ${a.dist || 0} km, TSS ${r0(a.tss)}, tep ${a.hr || "?"}`).join("; ") || "žádné"));
+  try { const X = sleepStats(); lines.push(`SPÁNEK: 7 nocí ${cz(X.avg7)} h, 30 nocí ${cz(X.avg30)} h, cíl ${cz(X.tgtH)} h, dluh 7 nocí ${cz(X.debt)} h, kolísání ±${r0(X.sd * 60)} min, skóre ${X.score ? r0(X.score) : "?"}; rutina spát ${X.R.bed}, vstávat ${X.R.wake}, kroky: ${(X.R.steps || []).join("; ")}. Deník (posledních 10): ` + (Object.values(S.sleeplog).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map(l => `${l.date} spát ${l.bed} vstát ${l.wake}${l.habits?.length ? " [" + l.habits.map(k => HABITS.find(h => h[0] === k)?.[1]).join(", ") + "]" : ""}${l.note ? " „" + l.note + "“" : ""}`).join("; ") || "prázdný")); } catch (e) {}
   const mem = S.memory.map((n, i) => `${i}. ${n.t}`).join(" | ");
   lines.push(`PAMĚŤ TRENÉRA (trvalé poznámky o sportovci): ${mem || "zatím prázdná"}`);
   const ci = Object.values(S.checkins).filter(c => diffDays(c.date, TODAY) < 7 && diffDays(c.date, TODAY) >= 0).sort((a, b) => a.date.localeCompare(b.date));
@@ -1538,6 +1594,10 @@ const coachTools = () => [
     execute: async i => { const k = Number(i.index); if (!S.memory[k]) throw new Error("taková poznámka není"); await saveMemory(S.memory.filter((_, j) => j !== k)); return S.memory.map((n, j) => `${j}. ${n.t}`); } },
   { name: "set_rpe", description: "Zapíše náročnost (RPE 1–10) k tréninku. Trénink urči přes activity_id z get_activities, nebo přes date (YYYY-MM-DD) a sport. Zátěž se v kokpitu přepočítá.", inputSchema: { type: "object", properties: { activity_id: { type: "string" }, date: { type: "string" }, sport: { type: "string" }, rpe: { type: "number" } }, required: ["rpe"] },
     execute: i => { const r = clamp(Math.round(Number(i.rpe)), 1, 10); const a = S.acts.find(x => x.id === i.activity_id) || S.acts.filter(x => x.date === String(i.date) && (!i.sport || x.sport === i.sport)).sort((x, y) => y.dur - x.dur)[0]; if (!a) throw new Error("trénink nenalezen"); setOverride(a.id, { rpe: r }); return `${a.date} ${a.name}: RPE ${r}, zátěž ${S.acts.find(x => x.id === a.id)?.tss} TSS`; } },
+  { name: "log_sleep", description: "Zapíše noc do spánkového deníku. date = ráno (YYYY-MM-DD), bed a wake jako HH:MM, habits = pole kódů: caffeine, alcohol, screen, lateMeal, lateTraining, stress, dark, routine, relax, noPhone. Použij, když mi řekne, kdy šel spát / vstal nebo co dělal večer.", inputSchema: { type: "object", properties: { date: { type: "string" }, bed: { type: "string" }, wake: { type: "string" }, habits: { type: "array", items: { type: "string" } }, note: { type: "string" } }, required: ["date", "bed", "wake"] },
+    execute: async i => { const ok = HABITS.map(h => h[0]); const l = { date: String(i.date).slice(0, 10), bed: String(i.bed).slice(0, 5), wake: String(i.wake).slice(0, 5), habits: (Array.isArray(i.habits) ? i.habits : []).filter(k => ok.includes(k)), note: String(i.note || "").slice(0, 140) }; if (!/^\d{4}-\d{2}-\d{2}$/.test(l.date) || hm(l.bed) == null || hm(l.wake) == null) throw new Error("špatné datum nebo čas"); await saveSleepLog(l); return "zapsáno"; } },
+  { name: "set_sleep_routine", description: "Uloží spánkovou rutinu: bed a wake (HH:MM) a steps (pole krátkých večerních kroků). Použij jen když se na rutině domluvíme.", inputSchema: { type: "object", properties: { bed: { type: "string" }, wake: { type: "string" }, steps: { type: "array", items: { type: "string" } } }, required: ["bed", "wake"] },
+    execute: async i => { if (hm(i.bed) == null || hm(i.wake) == null) throw new Error("špatný čas"); const r = { bed: String(i.bed).slice(0, 5), wake: String(i.wake).slice(0, 5), steps: (Array.isArray(i.steps) ? i.steps : routine().steps).map(x => String(x).slice(0, 120)).slice(0, 12) }; S.profile = { ...S.profile, sleepRoutine: r }; delete $("#rtForm").dataset.dirty; render(); if (S.db) await S.db.doc("athlete/profile").set(S.profile); return "uloženo"; } },
   { name: "save_week_plan", description: "Uloží tréninkový plán na aktuální týden (pondělí–neděle) do kokpitu jako Plán od trenéra. days = 7 dní {date, items:[{sport: swim|bike|run|strength|other, title, mins, key, steps:[...]}]}.", inputSchema: { type: "object", properties: { note: { type: "string" }, days: { type: "array" } }, required: ["days"] },
     execute: async i => { const mon = addDays(TODAY, -dowMon(TODAY)), days = normalizePlanDays(i, mon); if (!days.some(d => d.items.length)) throw new Error("plán je prázdný nebo má špatná data"); const doc = { mon, note: String(i.note || "").slice(0, 700), days, createdAt: new Date().toISOString() }; S.aiPlan = doc; S.planMode = "ai"; try { localStorage.setItem("tk_planMode", "ai"); } catch (e) {} renderPlan(); renderTodayWorkout(); if (S.db) await S.db.doc("coach/plan").set(doc); return "uloženo"; } }
 ];
@@ -1577,7 +1637,7 @@ async function ask(q, label) {
   const bub = addMsg("ai", `<span class="thinking">Trenér přemýšlí…</span>`);
   ctl = new AbortController(); $("#sendBtn").hidden = true; $("#stopBtn").hidden = false;
   const turns = chat.slice(-14); while (turns.length && turns[0].role !== "user") turns.shift();
-  const tools = coachTools().map(t => ({ ...t, execute: async (i, c) => { $("#coachStatus").textContent = { remember: "Ukládám do paměti…", forget: "Mažu z paměti…", set_rpe: "Zapisuju náročnost…", save_week_plan: "Ukládám plán do kokpitu…" }[t.name] || "Dívám se do dat…"; try { return await t.execute(i, c); } finally { $("#coachStatus").textContent = ""; } } }));
+  const tools = coachTools().map(t => ({ ...t, execute: async (i, c) => { $("#coachStatus").textContent = { remember: "Ukládám do paměti…", forget: "Mažu z paměti…", set_rpe: "Zapisuju náročnost…", save_week_plan: "Ukládám plán do kokpitu…", log_sleep: "Zapisuju do spánkového deníku…", set_sleep_routine: "Ukládám rutinu…" }[t.name] || "Dívám se do dat…"; try { return await t.execute(i, c); } finally { $("#coachStatus").textContent = ""; } } }));
   try {
     const { text, truncated } = await sample([{ role: "user", content: rulesTurn() }, { role: "assistant", content: "Rozumím, mám tvoje data a paměť. Ptej se." }, ...turns], {
       cache: false, signal: ctl.signal, tools,
@@ -1628,6 +1688,7 @@ const CHIPS = [
   ["Uprav dnešní trénink", "Uprav mi dnešní trénink podle mé aktuální připravenosti a check-inu. Napiš přesnou strukturu s mými zónami a proč."],
   ["Naplánuj týden", "Naplánuj mi zbytek tohoto týdne (Po–Ne) podle dat, paměti a check-inů, včetně posilovny s prevencí holení. Ukaž ho jako tabulku a ulož ho do kokpitu."],
   ["Jak bylo včera", "Zeptej se mě, jak náročné byly moje poslední neohodnocené tréninky, a po mé odpovědi jim zapiš RPE."],
+  ["Spánek", "Rozeber můj spánek a rutinu a řekni mi, co dnes večer udělat jinak. Pokud ti řeknu, kdy jsem šel spát a vstal, zapiš to do deníku."],
   ["Holeně", "Bolí mě holeně a lýtka při běhu. Jak mám upravit běh a jaký 15min prevenční program dělat?"],
   ["Analýza 4 týdnů", "Analyzuj posledních 28 dní: co se zlepšilo, co je slabina, rizika a 3 konkrétní změny."],
   ["Hubnutí", "Jak mi jde hubnutí a co upravit v jídle tento týden? Dej mi vzorový jídelníček na tréninkový den."],
@@ -1991,6 +2052,82 @@ function renderVo2(X) {
   $("#vNote").innerHTML = `<span style="color:var(--accent)">Plná čára</span>: jen vliv hubnutí (stejná kondice, méně kil). <span style="color:var(--good)">Čárkovaná</span>: hubnutí + tréninkový pokrok k cílové kondici (+${r0(g * 100)} %). Každých −5 kg ≈ +${cz(onlyW(w0 - 5) - v0)} ml/kg/min. Odhad Garminu z běhu, orientační.`;
 }
 
+
+/* ---------------- Sleep ---------------- */
+const HABITS = [["caffeine", "káva po 14:00", "neg"], ["alcohol", "alkohol", "neg"], ["screen", "mobil/TV v posteli", "neg"], ["lateMeal", "jídlo < 2 h před spaním", "neg"], ["lateTraining", "trénink < 3 h před spaním", "neg"], ["stress", "stres, hlava plná", "neg"],
+  ["dark", "tma a chladno (18–19 °C)", "pos"], ["routine", "dodržel jsem rutinu", "pos"], ["relax", "čtení/dechy/strečink", "pos"], ["noPhone", "mobil mimo ložnici", "pos"]];
+const DEF_ROUTINE = { bed: "22:30", wake: "06:30", steps: ["Poslední káva do 14:00", "Večeře nejpozději 2,5 h před spaním", "Hodinu před spaním ztlumit světla, mobil na nabíječku mimo ložnici", "Sprcha, 10 min strečinku nebo dechové cvičení", "V ložnici tma a 18–19 °C"] };
+const hm = t => { const m = String(t || "").match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : null; };
+const fmtHM = mins => { mins = ((Math.round(mins) % 1440) + 1440) % 1440; return pad(Math.floor(mins / 60)) + ":" + pad(mins % 60); };
+const bedN = t => { const v = hm(t); return v == null ? null : v < 12 * 60 ? v + 1440 : v; };   // minutes after previous noon-ish, for averaging around midnight
+const routine = () => ({ ...DEF_ROUTINE, ...(S.profile.sleepRoutine || {}) });
+function sleepStats() {
+  const R = routine(), tgtH = (() => { const b = hm(R.bed), w = hm(R.wake); return b != null && w != null ? ((w - b + 1440) % 1440) / 60 : 8; })();
+  const n30 = S.m.days.slice(-30).filter(d => d.w?.sleep), n7 = n30.slice(-7), hrs = n30.map(d => d.w.sleep);
+  const sc = n30.map(d => d.w.sleepScore).filter(Number.isFinite);
+  const debt = n7.reduce((a, d) => a + Math.max(0, tgtH - d.w.sleep), 0);
+  const logs = Object.values(S.sleeplog).filter(l => diffDays(l.date, TODAY) < 30).sort((a, b) => a.date.localeCompare(b.date));
+  const beds = logs.map(l => bedN(l.bed)).filter(v => v != null), wakes = logs.map(l => hm(l.wake)).filter(v => v != null);
+  return { R, tgtH, n30, n7, avg30: mean(hrs), avg7: mean(n7.map(d => d.w.sleep)), sd: sd(hrs), score: mean(sc), good: hrs.filter(h => h >= tgtH - 0.25).length / Math.max(1, hrs.length), debt, logs, bedAvg: beds.length ? mean(beds) : null, bedSd: beds.length >= 3 ? sd(beds) : null, wakeSd: wakes.length >= 3 ? sd(wakes) : null };
+}
+function renderSleep() {
+  const X = sleepStats();
+  if (!X.n30.length) { $("#slChart").innerHTML = `<p class="note">Zatím žádná data o spánku.</p>`; return; }
+  $("#slRange").textContent = `cíl ${cz(X.tgtH)} h · spát ${X.R.bed}, vstávat ${X.R.wake}`;
+  $("#slPill").innerHTML = `<span class="pill ${X.avg7 >= X.tgtH - 0.3 ? "good" : X.avg7 >= 7 ? "warn" : "bad"}">${X.avg7 >= X.tgtH - 0.3 ? "dost spánku" : X.avg7 >= 7 ? "trochu málo" : "málo spánku"}</span>`;
+  $("#slHead").innerHTML = `<div><small data-tip="sleep">Průměr 7 nocí</small><b>${cz(X.avg7)} h</b><span>30 nocí ${cz(X.avg30)} h · cíl ${cz(X.tgtH)} h</span></div>
+    <div><small data-tip="sleepDebt">Spánkový dluh</small><b>${cz(X.debt)} h</b><span>za 7 nocí proti cíli</span></div>
+    <div><small data-tip="sleepCons">Pravidelnost</small><b>± ${r0(X.sd * 60)} min</b><span>${X.sd <= 0.6 ? "stabilní délka" : X.sd <= 1 ? "kolísá" : "hodně kolísá"}${X.bedSd != null ? ` · usínání ± ${r0(X.bedSd)} min` : ""}</span></div>
+    <div><small>Skóre spánku</small><b>${X.score ? r0(X.score) : "–"}</b><span>${r0(X.good * 100)} % nocí splnilo cíl</span></div>`;
+  // chart: 30 nights bars colored by score
+  const el = $("#slChart"), d = X.n30, n = d.length, W = Math.max(300, el.clientWidth || 700), H = 200, m = { l: 30, r: 8, t: 10, b: 24 };
+  const hi = Math.max(10, Math.ceil(Math.max(...d.map(x => x.w.sleep)) + 0.5)), lo = 4;
+  const bw = (W - m.l - m.r) / n, y = v => m.t + (hi - v) / (hi - lo) * (H - m.t - m.b);
+  let svg = [4, 6, 8, 10].filter(v => v <= hi).map(v => `<line class="gridl" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${m.l - 6}" y="${y(v) + 3.5}" text-anchor="end">${v} h</text>`).join("");
+  d.forEach((x, i) => { const s = x.w.sleepScore, c = s == null ? "muted" : s >= 80 ? "good" : s >= 60 ? "warn" : "bad", log = S.sleeplog[x.date];
+    svg += `<rect x="${(m.l + i * bw + bw * .15).toFixed(1)}" y="${y(x.w.sleep).toFixed(1)}" width="${(bw * .7).toFixed(1)}" height="${(y(lo) - y(x.w.sleep)).toFixed(1)}" rx="2" fill="var(--${c})" opacity=".85"/>${log ? `<circle cx="${m.l + i * bw + bw / 2}" cy="${H - m.b + 6}" r="2.5" fill="var(--accent)"/>` : ""}`;
+    if (i % Math.max(1, Math.ceil(40 / bw)) === (n - 1) % Math.max(1, Math.ceil(40 / bw))) svg += `<text class="ax" x="${m.l + i * bw + bw / 2}" y="${H - 4}" text-anchor="middle">${fmtD(x.date)}</text>`; });
+  svg += `<line class="goal" x1="${m.l}" x2="${W - m.r}" y1="${y(X.tgtH)}" y2="${y(X.tgtH)}"/><line class="hoverline" y1="${m.t}" y2="${H - m.b}" style="display:none"/><rect x="${m.l}" y="0" width="${W - m.l - m.r}" height="${H}" fill="transparent"/>`;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Spánek posledních 30 nocí">${svg}</svg>`;
+  attachHover(el, el.querySelector("svg"), n, i => m.l + i * bw + bw / 2, i => { const x = d[i], l = S.sleeplog[x.date]; return `<b>Noc na ${fmtDL(x.date)}</b><div><span>Spánek</span><span>${cz(x.w.sleep)} h</span></div><div><span>Skóre</span><span>${x.w.sleepScore ?? "–"}</span></div><div><span>HRV ráno</span><span>${x.w.hrv ?? "–"} ms</span></div>${l ? `<div><span>Usnul / vstal</span><span>${esc(l.bed)} / ${esc(l.wake)}</span></div>` : ""}`; }, m, H);
+  // weekday pattern (night before this weekday morning)
+  const dowArr = [...Array(7)].map(() => []); S.m.days.slice(-84).forEach(x => { if (x.w?.sleep) dowArr[dowMon(x.date)].push(x.w.sleep); });
+  const avgs = dowArr.map(a => a.length ? mean(a) : null), mx = Math.max(...avgs.filter(Number.isFinite), X.tgtH);
+  $("#slDow").innerHTML = `<div class="dow">${avgs.map((v, i) => `<div><b>${v ? cz(v) : "–"}</b><i style="height:${v ? v / mx * 90 : 0}%;${v && v < X.tgtH - 0.5 ? "background:var(--warn)" : ""}"></i><span>${DOW[i]}</span></div>`).join("")}</div>
+    <p class="note">Ráno v daný den (noc předtím), posledních 12 týdnů.${(() => { const wd = mean(avgs.slice(0, 5).filter(Number.isFinite)), we = mean(avgs.slice(5).filter(Number.isFinite)); return we - wd > 0.5 ? ` O víkendu spíš o ${r0((we - wd) * 60)} min déle: přes týden si nejspíš nevyspíš dost.` : ""; })()}</p>`;
+  // habits impact
+  const rows = []; for (const [k, lab, kind] of HABITS) { const yes = [], no = []; for (const l of X.logs.concat(Object.values(S.sleeplog).filter(l => diffDays(l.date, TODAY) >= 30 && diffDays(l.date, TODAY) < 90))) { const w = S.well.find(w => w.date === l.date); if (!w?.sleep) continue; (l.habits?.includes(k) ? yes : no).push(w); }
+    if (yes.length >= 3 && no.length >= 3) { const dh = mean(yes.map(w => w.sleep)) - mean(no.map(w => w.sleep)), dsc = mean(yes.map(w => w.sleepScore).filter(Number.isFinite)) - mean(no.map(w => w.sleepScore).filter(Number.isFinite)), dhrv = mean(yes.map(w => w.hrv).filter(Number.isFinite)) - mean(no.map(w => w.hrv).filter(Number.isFinite)); rows.push({ lab, kind, dh, dsc, dhrv, n: yes.length }); } }
+  $("#slHabits").innerHTML = rows.length ? `<div class="cmp">${rows.sort((a, b) => Math.abs(b.dsc) - Math.abs(a.dsc)).map(r => `<div class="cmp-row" style="grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr))"><span>${esc(r.lab)} <span class="note">(${r.n}×)</span></span><em class="${(r.dsc > 0) ? "up" : "down"}">skóre ${r.dsc > 0 ? "+" : ""}${r0(r.dsc)}</em><em class="${r.dh > 0 ? "up" : "down"}">${r.dh > 0 ? "+" : ""}${r0(r.dh * 60)} min</em><em class="${r.dhrv > 0 ? "up" : "down"}">HRV ${r.dhrv > 0 ? "+" : ""}${r0(r.dhrv)}</em></div>`).join("")}</div>` : `<p class="note">Zapisuj si noci do deníku. Jakmile bude u některého zvyku aspoň 3× „ano“ a 3× „ne“, uvidíš tu, o kolik ti mění délku a skóre spánku i ranní HRV.</p>`;
+  // log form & table
+  const f = $("#slForm"); if (!f.dataset.init) { f.dataset.init = "1"; $("#sl_date").value = TODAY; $("#slChecks").innerHTML = HABITS.map(([k, lab, kind]) => `<label class="${kind}" for="h_${k}"><input type="checkbox" id="h_${k}" value="${k}">${lab}</label>`).join(""); fillSleepForm(TODAY); }
+  const logs = Object.values(S.sleeplog).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 7);
+  $("#slLog").innerHTML = logs.length ? `<thead><tr><th>Ráno</th><th class="n">Spát</th><th class="n">Vstát</th><th class="n">Spánek</th><th class="n">Skóre</th><th>Večer</th></tr></thead><tbody>${logs.map(l => { const w = S.well.find(x => x.date === l.date); return `<tr><td>${fmtD(l.date)}</td><td class="n">${esc(l.bed)}</td><td class="n">${esc(l.wake)}</td><td class="n">${w?.sleep ? cz(w.sleep) + " h" : "–"}</td><td class="n">${w?.sleepScore ?? "–"}</td><td class="name note">${(l.habits || []).map(k => HABITS.find(h => h[0] === k)?.[1]).filter(Boolean).map(esc).join(", ") || "–"}</td></tr>`; }).join("")}</tbody>` : "";
+  renderRoutine(X);
+}
+function fillSleepForm(date) { const l = S.sleeplog[date], R = routine(); $("#sl_bed").value = l?.bed || R.bed; $("#sl_wake").value = l?.wake || R.wake; $("#sl_note").value = l?.note || ""; HABITS.forEach(([k]) => { const c = document.getElementById("h_" + k); if (c) c.checked = !!l?.habits?.includes(k); }); }
+async function saveSleepLog(l) {
+  S.sleeplog = { ...S.sleeplog, [l.date]: l }; renderSleep();
+  if (S.db) { try { await S.db.collection("sleeplog").doc(l.date).set(l); $("#slStatus").textContent = "Uloženo."; } catch (e) { $("#slStatus").textContent = "Uložení selhalo, zkus to znovu."; } }
+  else { try { localStorage.setItem("tk_sleep", JSON.stringify(S.sleeplog)); } catch (e) {} $("#slStatus").textContent = "Uloženo v tomto prohlížeči."; }
+}
+function renderRoutine(X) {
+  const R = X.R, f = $("#rtForm"); if (!f.dataset.dirty) { $("#rt_bed").value = R.bed; $("#rt_wake").value = R.wake; $("#rt_steps").value = (R.steps || []).join("\n"); }
+  const b = hm(R.bed), today = S.plan?.days.find(d => d.date === TODAY), evening = today?.items.some(i => i.sport !== "other" && i.sport !== "strength" && i.key);
+  const plan = [[b - 8 * 60, "Poslední kofein (káva, energy drink, cola)"], [b - 180, "Konec tréninku a velkého jídla. Lehčí večeře s bílkovinou a sacharidy."], [b - 60, "Ztlumit světla, mobil na nabíječku mimo ložnici, konec práce."], [b - 30, (R.steps || []).slice(-2).join(" · ") || "Sprcha, strečink nebo čtení"], [b, `Spát. Cíl ${cz(X.tgtH)} h, budík ${R.wake} i o víkendu (± 30 min).`]];
+  $("#rtPlan").innerHTML = plan.map(([t, txt]) => `<li><b>${fmtHM(t)}</b><span>${esc(txt)}</span></li>`).join("") + (evening ? `<li><b>!</b><span>Dnes máš klíčový trénink. Pokud bude večer, dej po něm hlavně sacharidy a vlažnou sprchu, usneš líp.</span></li>` : "");
+  const tips = [];
+  if (X.avg7 < X.tgtH - 0.3) tips.push(["warn", "Posuň usínání o 15–20 minut dřív", `Za 7 nocí spíš průměrně ${cz(X.avg7)} h proti cíli ${cz(X.tgtH)} h. Nejjednodušší je jít spát o 15–20 min dřív každý týden, dokud nedosáhneš cíle. Vstávání neměň.`]);
+  if (X.sd > 0.8) tips.push(["warn", "Délka spánku hodně kolísá", `Rozptyl ± ${r0(X.sd * 60)} min. Pevný čas vstávání (i o víkendu) je nejsilnější nástroj, jak spánek stabilizovat.`]);
+  if (X.bedSd != null && X.bedSd > 45) tips.push(["warn", "Usínáš pokaždé jindy", `Čas usnutí kolísá o ± ${r0(X.bedSd)} min. Drž se ${R.bed} ± 30 min.`]);
+  if (X.bedAvg != null && X.bedAvg - (bedN(R.bed) ?? X.bedAvg) > 30) tips.push(["info", "Chodíš spát později, než plánuješ", `Průměrně v ${fmtHM(X.bedAvg)} místo ${R.bed}. Nastav si na telefonu připomínku 60 min před spaním.`]);
+  if (X.debt > 3) tips.push(["bad", "Spánkový dluh", `Za 7 nocí ti chybí ${cz(X.debt)} h. Při hubnutí a tréninku to zvyšuje hlad, zpomaluje regeneraci a snižuje HRV. Dnes jdi spát o 30–45 min dřív.`]);
+  if (S.profile.cutRate >= 0.6 && X.avg7 < 7.5) tips.push(["info", "Spánek a hubnutí", "Při deficitu a krátkém spánku tělo bere víc ze svalů a máš větší chuť na sladké. 7,5 h a víc dělá hubnutí výrazně snazší."]);
+  if (!Object.keys(S.sleeplog).length) tips.push(["info", "Začni deník", "Stačí 30 s ráno: kdy jsi šel spát, kdy vstal a co bylo večer. Po pár týdnech kokpit ukáže, co tvému spánku konkrétně škodí."]);
+  if (!tips.length) tips.push(["good", "Spánek je v pořádku", `Průměr ${cz(X.avg7)} h a stabilní rytmus. Drž rutinu, hlavně čas vstávání.`]);
+  $("#slTips").innerHTML = tips.map(([sev, t, d]) => `<div class="ins ${sev}"><div><h3>${t}</h3><p>${d}</p></div></div>`).join("");
+}
+
 /* ---------------- Tooltips (glossary) ---------------- */
 const LABEL_TIP = { "Kondice CTL": "ctl", "Únava ATL": "atl", "Forma TSB": "tsb", "Objem 7 dní": "hours7", "HRV 7 dní": "hrv", "HRV": "hrv", "Klidový tep": "rhr", "Spánek 7 dní": "sleep", "Spánek": "sleep", "Body Battery": "bb", "Kroky 7 dní": "steps",
   "Plavání": "rSwim", "Kolo": "rBike", "Běh": "rRun", "Síla": "rStr", "Aerobní báze": "rBase", "Intenzita": "rInt", "Regenerace": "rReg", "Pravidelnost": "rCons", "Tep": "lthr", "Kolo (výkon)": "ftp" };
@@ -2073,6 +2210,12 @@ const GLOSS = {
   cut: { t: "Tempo hubnutí", d: "1 kg tuku ≈ 7 700 kcal. 0,8 kg týdně ≈ deficit 880 kcal denně. Bezpečné maximum pro sportovce je ~1 % hmotnosti týdně; rychleji už ztrácíš hlavně svaly a výkon.", dir: "mid", r: "Při rychlém tempu: bílkoviny 2,2–2,6 g/kg aktivní hmoty, 2× posilovna, sleduj HRV a spánek. Když připravenost klesne, kokpit deficit ten den sám sníží." },
   wtrend: { t: "Vývoj hmotnosti", d: "Body jsou vážení (váha i Garmin). Zelená čárkovaná je plán podle zvoleného tempa hubnutí, šedá tečkovaná skutečný trend z tvých vážení, zelené pásmo je cílová hmotnost pro 18–20 % tuku. Denní výkyvy o 1–2 kg jsou voda, rozhoduje trend.", dir: "down", dirText: "Trend pod plánem nebo na něm = dobře. Nad ~1 % hmotnosti týdně = moc rychle." },
   vo2w: { t: "VO2max a hubnutí", d: "VO2max je kyslík na kilogram hmotnosti (ml/kg/min). Když zhubneš a srdce a svaly zvládnou stejně kyslíku, VO2max vzroste úměrně úbytku kil. Trénink k tomu přidá zlepšení samotné kondice.", dir: "up", r: "Muži 20–29 let: 37–42 průměr, 42–46 dobrá, 46–52 výborná, nad 52 elitní." },
+  sleepA: { t: "Analýza spánku", d: "Sloupce = délka spánku každou noc, barva = skóre spánku z Garminu. Čára = tvůj cíl z rutiny. Tečka pod sloupcem = noc zapsaná v deníku. Najetím uvidíš i ranní HRV.", dir: "up", r: "Sportovci 7,5–9 h. Při hubnutí a tréninku je spánek nejlevnější regenerace." },
+  sleepDebt: { t: "Spánkový dluh", d: "Kolik hodin ti za posledních 7 nocí chybělo do cílové délky spánku. Noci s víc spánkem dluh nesmazávají.", dir: "down", r: "Do 2 h v pohodě · 2–4 h znát na regeneraci · nad 4 h zpomal trénink a jdi spát dřív." },
+  sleepCons: { t: "Pravidelnost spánku", d: "Jak moc kolísá délka spánku (a čas usnutí, když vedeš deník). Pravidelný rytmus zlepšuje kvalitu spánku i HRV víc než občasné dospávání.", dir: "down", r: "Do ± 30–40 min je ideál." },
+  sleepDow: { t: "Spánek podle dne", d: "Průměrná délka spánku podle dne, kdy ses probudil. Oranžově dny, kdy spíš o 30+ min méně než cíl.", dir: "up" },
+  sleepLog: { t: "Spánkový deník", d: "Zapiš, kdy jsi šel spát a vstal a co bylo večer. Délku a skóre spánku doplní hodinky. Po pár týdnech kokpit spočítá, co ti spánek zhoršuje a co pomáhá. Můžeš to říct i Koučovi a zapíše to sám.", dir: "mid" },
+  sleepRoutine: { t: "Spánková rutina", d: "Cílový čas spaní a vstávání a večerní kroky. Z nich se počítá cíl délky spánku a plán večera (kdy kofein, jídlo, světla). Nejdůležitější je stejný čas vstávání každý den.", dir: "mid" },
   road: { t: "Cesta k závodu", d: "Modrá čára je tvoje kondice (CTL) za posledních 6 měsíců. Zelená čárkovaná je plán: rovnoměrný růst od začátku přípravy až k cílové úrovni před laděním. Šedá tečkovaná ukazuje, kam dojdeš, když budeš trénovat stejně jako posledních 28 dní. Oranžová čára je cílová kondice pro tvůj závod.", dir: "up", dirText: "Modrá na zelené nebo nad ní = jsi v plánu. Pod ní = přidej objem, ale max. o 10 % týdně." },
   roadPlan: { t: "Plán k cíli", d: "Rovnoměrný růst kondice od začátku přípravy až k cílové úrovni v den, kdy začíná ladění. Pak kondice mírně klesne a forma vyroste.", dir: "mid" },
   roadProj: { t: "Když budeš trénovat jako teď", d: "Projekce kondice, pokud zůstane tvoje průměrná zátěž z posledních 28 dní stejná až do závodu.", dir: "up" },
@@ -2122,6 +2265,12 @@ function initUI() {
   $("#acts").addEventListener("change", e => { const t = e.target; if (!t.dataset.id) return; if (t.classList.contains("rpe")) setOverride(t.dataset.id, { rpe: Number(t.value) || 0 }); if (t.classList.contains("watt")) setOverride(t.dataset.id, { w: clamp(Number(t.value) || 0, 0, 800) }); });
   $("#planSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (!b || b.disabled) return; S.planMode = b.dataset.m; try { localStorage.setItem("tk_planMode", S.planMode); } catch (err) {} renderPlan(); renderTodayWorkout(); });
   $("#aiPlanBtn").addEventListener("click", makeAiPlan);
+  $("#sl_date").addEventListener("change", e => fillSleepForm(e.target.value));
+  $("#slForm").addEventListener("submit", e => { e.preventDefault(); const l = { date: $("#sl_date").value, bed: $("#sl_bed").value, wake: $("#sl_wake").value, habits: HABITS.map(h => h[0]).filter(k => document.getElementById("h_" + k)?.checked), note: $("#sl_note").value.trim().slice(0, 140) }; if (!l.date || !l.bed || !l.wake) { $("#slStatus").textContent = "Vyplň datum a oba časy."; return; } saveSleepLog(l); });
+  $("#rtForm").addEventListener("input", () => { $("#rtForm").dataset.dirty = "1"; });
+  $("#rtForm").addEventListener("submit", async e => { e.preventDefault(); const r = { bed: $("#rt_bed").value || DEF_ROUTINE.bed, wake: $("#rt_wake").value || DEF_ROUTINE.wake, steps: $("#rt_steps").value.split("\n").map(x => x.trim()).filter(Boolean).slice(0, 12) }; S.profile = { ...S.profile, sleepRoutine: r }; delete $("#rtForm").dataset.dirty; render();
+    if (S.db) { try { await S.db.doc("athlete/profile").set(S.profile); } catch (err) {} } else { try { localStorage.setItem("tk_profile", JSON.stringify(S.profile)); } catch (err) {} } });
+  $("#slAsk").addEventListener("click", () => { document.getElementById("trener").scrollIntoView({ behavior: "smooth", block: "start" }); ask("Rozeber můj spánek: data z hodinek, spánkový deník a moji rutinu. Co mi nejvíc škodí, jak upravit rutinu a večer v tréninkové dny, a dej mi 3 konkrétní kroky na příští týden.", "Vylepšit spánek"); });
   $("#cutRate").addEventListener("change", async e => { S.profile = { ...S.profile, cutRate: Number(e.target.value) }; render(); if (S.db) { try { await S.db.doc("athlete/profile").set(S.profile); } catch (err) {} } else { try { localStorage.setItem("tk_profile", JSON.stringify(S.profile)); } catch (err) {} } });
   $("#bodyForm").addEventListener("submit", e => { e.preventDefault(); const f = e.target, m = { date: f.elements.date.value, source: "zadáno ručně" };
     for (const k of ["weight", "fatPct", "ffm", "skmPct", "musclePct", "waterPct", "visceral", "bmr"]) { const v = num(f.elements[k].value); if (Number.isFinite(v)) m[k] = v; }
@@ -2141,11 +2290,11 @@ function initUI() {
   dz.addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("over"); const f = [...(e.dataTransfer?.files || [])]; if (f.length) handleFiles(f); });
   const nav = [...document.querySelectorAll(".nav a")];
   const io = "IntersectionObserver" in window ? new IntersectionObserver(es => { for (const en of es) if (en.isIntersecting) nav.forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id)); }, { rootMargin: "-40% 0px -55% 0px" }) : null;
-  if (io) ["dnes", "zavod", "plan", "zatez", "profil", "vykon", "regenerace", "telo", "data", "trener"].forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
-  let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (S.m) { drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); renderRoad(); renderWeight(); } }, 120); });
+  if (io) ["dnes", "zavod", "plan", "zatez", "profil", "vykon", "regenerace", "spanek", "telo", "data", "trener"].forEach(id => { const el = document.getElementById(id); if (el) io.observe(el); });
+  let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (S.m) { drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); renderRoad(); renderWeight(); renderSleep(); } }, 120); });
   ro.observe($("#dash"));
 }
-function loadLocal() { try { S.memory = JSON.parse(localStorage.getItem("tk_mem") || "[]") || []; S.checkins = JSON.parse(localStorage.getItem("tk_ci") || "{}") || {}; S.ovr = JSON.parse(localStorage.getItem("tk_ovr") || "{}") || {}; S.body = JSON.parse(localStorage.getItem("tk_body") || "[]") || []; const p = JSON.parse(localStorage.getItem("tk_profile") || "null"); if (p) S.profile = { ...DEFAULT_PROFILE, ...p }; S.userActs = JSON.parse(localStorage.getItem("tk_acts") || "[]"); S.userWell = JSON.parse(localStorage.getItem("tk_well") || "[]"); } catch (e) {} }
+function loadLocal() { try { S.sleeplog = JSON.parse(localStorage.getItem("tk_sleep") || "{}") || {}; S.memory = JSON.parse(localStorage.getItem("tk_mem") || "[]") || []; S.checkins = JSON.parse(localStorage.getItem("tk_ci") || "{}") || {}; S.ovr = JSON.parse(localStorage.getItem("tk_ovr") || "{}") || {}; S.body = JSON.parse(localStorage.getItem("tk_body") || "[]") || []; const p = JSON.parse(localStorage.getItem("tk_profile") || "null"); if (p) S.profile = { ...DEFAULT_PROFILE, ...p }; S.userActs = JSON.parse(localStorage.getItem("tk_acts") || "[]"); S.userWell = JSON.parse(localStorage.getItem("tk_well") || "[]"); } catch (e) {} }
 async function initDB() {
   if (!window.claude?.use) return;
   const db = await window.claude.use("db").catch(() => null); if (!db) return;
@@ -2154,6 +2303,7 @@ async function initDB() {
   db.doc("coach/memory").onSnapshot(s => { const d = s.exists ? s.data() : null; S.memory = Array.isArray(d?.notes) ? d.notes.filter(n => n && typeof n.t === "string") : []; renderMemory(); }, () => {});
   db.collection("checkin").onSnapshot(snap => { const o = {}; snap.docs.forEach(d => { const c = d.data(); if (c?.date) o[c.date] = c; }); S.checkins = o; if (!$("#checkin").dataset.edit) renderCheckin(); applyData(); }, () => {});
   db.doc("coach/chat").get().then(s => { const d = s.exists ? s.data() : null; if (!Array.isArray(d?.msgs) || !d.msgs.length || chat.length) return; $("#msgs").innerHTML = ""; for (const m of d.msgs) { const role = m.r === "u" ? "user" : "assistant", t = String(m.t || ""); chat.push({ role, content: t }); addMsg(role === "user" ? "me" : "ai", role === "user" ? (t.length > 300 ? t.slice(0, 300) + "…" : t) : md(t)); } addMsg("ai", `<p class="note">Pokračujeme v rozhovoru.</p>`); }).catch(() => {});
+  db.collection("sleeplog").onSnapshot(snap => { const o = {}; snap.docs.forEach(d => { const l = d.data(); if (l?.date) o[l.date] = l; }); S.sleeplog = o; if (S.m) renderSleep(); }, () => {});
   db.collection("body").onSnapshot(snap => { S.body = snap.docs.map(d => d.data()).filter(b => b && b.date && b.weight).sort((a, b) => a.date.localeCompare(b.date)); applyData(); }, () => {});
   db.doc("overrides/activities").onSnapshot(s => { const d = s.exists ? s.data() : null; S.ovr = d && d.items && typeof d.items === "object" ? d.items : {}; applyData(); }, () => {});
   db.doc("coach/plan").onSnapshot(s => { const d = s.exists ? s.data() : null; S.aiPlan = d && Array.isArray(d.days) && d.mon ? d : null; if (S.m) { renderPlan(); renderTodayWorkout(); } }, () => {});
