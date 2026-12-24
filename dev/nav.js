@@ -1,0 +1,13 @@
+// Zkouška ovládání karuselu: node dev/nav.js
+const { chromium } = require('playwright'), path = require('path'), u = 'file://' + path.join(__dirname, '../index.html');
+(async () => { const b = await chromium.launch(); let bad = 0;
+  for (const [w, h, t] of [[1440, 900, false], [390, 844, true]]) { const c = await b.newContext({ viewport: { width: w, height: h }, isMobile: t, hasTouch: t }), p = await c.newPage(); p.on('pageerror', e => { bad++; console.log('CHYBA', e.message); });
+    const st = () => p.evaluate(() => [location.hash, document.querySelector('.dock a.on').hash, Math.round(document.querySelector('#dash').scrollLeft / innerWidth * 100) / 100, document.querySelector('.grid.on').dataset.view]);
+    const ok = async (n, v) => { const i = ['dnes', 'zavod', 'plan', 'vykon', 'telo', 'spanek', 'zaznam', 'data'].indexOf(v); let s; for (let k = 0; k < 25; k++) { await p.waitForTimeout(200); s = await st(); if (k > 3 && s[2] === i && s[0] === '#' + v) break; } const g = s[0] === '#' + v && s[1] === '#' + v && s[2] === i; if (!g) bad++; console.log(w, n, g ? 'ok' : 'ŠPATNĚ ' + JSON.stringify(s)); };
+    await p.goto(u + '#plan'); await ok('odkaz', 'plan'); await p.click('.dock a[href="#vykon"]'); await ok('dok', 'vykon'); await p.click('.dock a[href="#zaznam"]'); await ok('dok daleko', 'zaznam');
+    if (t) { const s = await c.newCDPSession(p), T = (type, x) => s.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y: 120 }] }); await T('touchStart', 60); for (let x = 60; x <= 340; x += 20) { await T('touchMove', x); await p.waitForTimeout(16); } await T('touchEnd'); await ok('tažení prstem', 'spanek'); await p.click('.hud .gear'); await ok('nastavení', 'data'); }
+    else { await p.keyboard.press('ArrowLeft'); await ok('šipka', 'spanek'); await p.mouse.move(700, 100); await p.mouse.wheel(1400, 0); await ok('kolečko do strany', 'zaznam'); }
+    await p.click('#jarvisBtn'); await p.waitForTimeout(200); const j = await p.isVisible('#trener'); await p.click('#jClose'); console.log(w, 'Jarvis', j && !(await p.isVisible('#trener')) ? 'ok' : (bad++, 'ŠPATNĚ'));
+    await p.goto(u + '#kouc'); await p.waitForTimeout(400); await p.click('#jClose'); await ok('zpět od Jarvise', 'dnes');
+    await p.click('.gear:visible'); await p.waitForTimeout(900); await p.selectOption('#p_bg', 'krajina'); await p.waitForTimeout(100); const q = await p.evaluate(() => [document.body.className, document.querySelector('.bg [data-b=data]').className]); console.log(w, 'pozadí', !q[0].includes('cil') && q[1] === 'on' ? 'ok' : (bad++, JSON.stringify(q))); await c.close(); }
+  await b.close(); console.log(bad ? bad + ' chyb' : 'vše v pořádku'); process.exit(bad ? 1 : 0); })();

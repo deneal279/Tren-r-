@@ -42,10 +42,9 @@ function renderToday(m) {
   s += `<text y="28" text-anchor="middle" class="cn">${X.v ?? "–"}</text><text y="70" text-anchor="middle" class="cl">připravenost ze 100</text>${R && R.left >= 0 ? `<text y="-84" text-anchor="middle" class="cg">${R.left} dní do závodu</text>` : ""}`;
   $("#core").innerHTML = `<svg viewBox="-300 -300 600 600" role="img" aria-label="Připravenost ${X.v ?? "neznámá"} ze 100, ${X.t}">${s}</svg>`;
   V.forEach((x, i) => { $("#vit" + i).innerHTML = `<span data-tip="${x.k}">${x.n}</span><b>${x.v}<small>${x.u}</small></b><em class="t-${x.c}">${x.s}</em>`; $("#vit" + i).className = "vit c-" + x.c; });
-  $("#verdict").textContent = X.t;
+  $("#verdict").innerHTML = `${esc(X.t)}. <span>${X.v == null ? "Čekám na hodinky." : `Připravenost ${X.v} ze 100.`}</span>`;
   const pl = S.plan || currentPlan(), it = (pl.days.find(d => d.date === TODAY)?.items || []).filter(i => i.sport !== "other"), done = actsOn(TODAY), ci = S.checkins[TODAY], bad = V.filter(x => x.c === "bad" || x.c === "warn");
   const h = new Date().getHours(), say = [h < 10 ? "Dobré ráno." : h < 18 ? "Dobrý den." : "Dobrý večer."];
-  if (X.v != null) say.push(`Připravenost je ${X.v} ze 100.`);
   say.push(X.r);
   if (bad.length) say.push("Brzdí tě " + bad.map(x => ({ hrv: `HRV ${x.v}, ${x.s}`, rhr: `klidový tep ${x.v}, ${x.s}`, sleep: `spánek ${x.v} h`, tsb: `forma ${x.v}` })[x.k]).join(" a ") + ".");
   if (done.length) say.push(`Hotovo máš ${done.map(a => a.name).join(", ")}.`); else if (it.length) say.push(`V plánu je ${it.map(i => `${i.title.replace(/ – /, ", ")} (${fmtDur(i.mins)})`).join(" a ")}${X.c === "bad" && it.some(i => i.key) ? ", klíčový trénink bych ale posunul" : ""}.`); else say.push("V plánu je dnes volno.");
@@ -65,15 +64,46 @@ async function speak(t, btn) {
   try { await tts.speak(plain(t), { voice: "glassy" }); } catch (e) { if (e?.code === "not_granted") { tts = null; document.body.classList.remove("voice"); } else if (btn && !["cancelled", "stopped"].includes(e?.code)) $("#coachStatus").textContent = "Hlas teď nejde spustit."; }
 }
 function afterAnswer(bub, text) { if (!tts) return; const b = document.createElement("button"); b.type = "button"; b.className = "linkbtn"; b.textContent = "Přečíst nahlas"; b.onclick = () => speak(text, b); bub.append(b); if (loud) speak(text); }
-function route() {
-  let h = location.hash.slice(1); h = ALIAS[h] || h; const j = h === "kouc" || h === "trener";
-  document.body.classList.toggle("solo", j); if (j) { openJarvis(); $("#ciJ").append($("#checkin")); } else $("#ciD").append($("#checkin"));
-  const v = VIEWS.includes(h) ? h : "dnes";
-  document.querySelectorAll("[data-view]").forEach(e => { e.hidden = e.dataset.view !== v; });
-  document.querySelectorAll(".rail a").forEach(a => { const on = a.hash === "#" + v; a.classList.toggle("on", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); if (on) a.scrollIntoView({ block: "nearest", inline: "center" }); });
-  if (!j && innerWidth < 1360) closeJarvis(); scrollTo(0, 0); redraw(); if (v === "zaznam") openRec(S.recId); if (j) maybeBrief();
+let cur = "", moving = 0, target = -1;
+const slide = v => $(`[data-view=${v}]`);
+function mark(v) {
+  if (cur === v) return; cur = v;
+  document.querySelectorAll("[data-view]").forEach(e => e.classList.toggle("on", e.dataset.view === v));
+  document.querySelectorAll(".dock a").forEach(a => { const on = a.hash === "#" + v; a.classList.toggle("on", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
+  const i = VIEWS.indexOf(v); $("#prevV").disabled = i === 0; $("#nextV").disabled = i === VIEWS.length - 1; document.body.dataset.v = v;
+  setBg(); if (bgMode() === "cil") return openIf(v);
+  // fotka obrazovky, sousední se načtou dopředu
+  const ph = k => { const e = document.querySelector(`.bg [data-b=${VIEWS[k]}]`); if (e && !e.style.backgroundImage) e.style.backgroundImage = `url(img/${VIEWS[k]}.webp)`; return e; };
+  document.querySelectorAll(".bg i").forEach(e => e.classList.toggle("on", e === ph(i))); setTimeout(() => { ph(i + 1); ph(i - 1); }, 400);
+  openIf(v);
 }
-function redraw() { if (!S.m) return; drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); renderRoad(); renderWeight(); renderSleep(); renderBoards(); decorateTips(); }
+const openIf = v => { if (v === "zaznam") openRec(S.recId); }, bgMode = () => S.profile.bg === "krajina" ? "krajina" : "cil";
+function setBg() { document.body.classList.toggle("cil", bgMode() === "cil"); $("#p_bg").value = bgMode(); }
+function go(v, smooth) {
+  const m = $("#dash"), W = m.clientWidth, t = VIEWS.indexOf(v), now = Math.round(m.scrollLeft / W); if (!W) return;
+  clearTimeout(moving); target = t; moving = setTimeout(() => { target = -1; m.dispatchEvent(new Event("scroll")); }, 4000);
+  if (Math.abs(t - now) > 1) m.scrollTo({ left: (t - Math.sign(t - now)) * W, behavior: "instant" });
+  mark(v); m.scrollTo({ left: t * W, behavior: smooth && !calm.matches ? "smooth" : "instant" });
+}
+function initCarousel() {
+  const m = $("#dash"); let t;
+  m.addEventListener("scroll", () => { const W = m.clientWidth; if (!W) return; if (target >= 0 && Math.abs(m.scrollLeft - target * W) < 3) { clearTimeout(moving); target = -1; } if (target < 0) mark(VIEWS[clamp(Math.round(m.scrollLeft / W), 0, VIEWS.length - 1)]);
+    clearTimeout(t); t = setTimeout(() => { if (target < 0 && !document.body.classList.contains("solo") && location.hash !== "#" + cur) history.replaceState(null, "", "#" + cur); }, 160); }, { passive: true });
+  for (const e of ["touchstart", "wheel"]) m.addEventListener(e, () => { target = -1; clearTimeout(moving); }, { passive: true }); // prst má přednost
+  const by = d => { const v = VIEWS[VIEWS.indexOf(cur) + d]; if (v) location.hash = "#" + v; };
+  $("#prevV").onclick = () => by(-1); $("#nextV").onclick = () => by(1);
+  addEventListener("keydown", e => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey || document.body.classList.contains("solo")) return; if (e.key === "ArrowRight") { e.preventDefault(); by(1); } if (e.key === "ArrowLeft") { e.preventDefault(); by(-1); } });
+}
+function route() {
+  let h = location.hash.slice(1); h = ALIAS[h] || h; const j = h === "kouc" || h === "trener", was = document.body.classList.contains("solo");
+  document.body.classList.toggle("solo", j); if (j) { openJarvis(); $("#ciJ").append($("#checkin")); } else $("#ciD").append($("#checkin"));
+  const v = VIEWS.includes(h) ? h : "dnes", first = !cur;
+  if (j) { mark(v); maybeBrief(); return; }
+  if (was) { closeJarvis(); redraw(); }
+  if (innerWidth <= 760) closeJarvis();
+  go(v, !first && !was);
+}
+function redraw() { if (!S.m) return; drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); renderPlanBoard(); renderRoad(); renderWeight(); renderSleep(); renderBoards(); decorateTips(); }
 
 /* ---------------- Hologram těla ---------------- */
 let holoMode = "muscle";
@@ -187,11 +217,67 @@ function drawRec(a, r) {
 }
 function renderSpo2() { const d = S.m.days.slice(-60).map(q => ({ date: q.date, v: q.w?.spo2 })), v = d.map(q => q.v).filter(Boolean); if (!v.length) { $("#spo2").innerHTML = `<p class="note">Okysličení přibude s další synchronizací.</p>`; return; } lineChart($("#spo2"), { data: d, H: 170, label: "Noční okysličení krve", series: [{ key: "v", color: "ice", w: 2 }], tip: q => `<div><span>SpO₂</span><span>${q.v ? cz(q.v) + " %" : "–"}</span></div>` }); $("#spo2Txt").textContent = `Průměr za 60 nocí ${cz(mean(v))} %, nejmíň ${cz(Math.min(...v))} %. Měření ze zápěstí je orientační a není to zdravotnický přístroj. Kdyby průměr klesl pod 92 % na víc nocí, řekni to lékaři.${diffDays(d.filter(q => q.v).pop().date, TODAY) > 5 ? ` Od ${fmtD(d.filter(q => q.v).pop().date)} hodinky okysličení neposílají, nejspíš je v nich vypnuté.` : ""}`; }
 
+/* ---------------- Věty nad obrazovkami, svaly, sporty, kalendář ---------------- */
+const pct = (a, b) => b ? r0(a / b * 100) : 0;
+const planHours = p => ({ plan: p.days.reduce((a, d) => a + d.items.reduce((x, i) => x + (i.sport === "other" ? 0 : i.mins || 0), 0), 0) / 60, done: S.acts.filter(a => a.date >= p.mon && a.date <= addDays(p.mon, 6)).reduce((a, x) => a + x.dur, 0) / 60 });
+const nextItem = p => { for (const d of p.days) { if (d.date < TODAY || (d.date === TODAY && actsOn(TODAY).length)) continue; const it = d.items.find(i => i.sport !== "other"); if (it) return { d: d.date, it }; } return null; };
+function renderSay() {
+  const m = S.m, d = m.last, set = (v, a, b, p) => { $("#h_" + v).innerHTML = `${esc(a)} <span>${esc(b)}</span>`; if (p != null) $("#p_" + v).textContent = p; };
+  const X = racePotential(), R = m.race, goal = X.ok ? X.pot.reduce((a, q) => a + mean(q), 0) + X.trans[1] : null;
+  set("zavod", R && R.left >= 0 ? `${R.left} dní do závodu.` : "Vyber si závod.", goal ? `Cíl je ${fmtT(goal)}.` : "Datum zadáš v nastavení.");
+  const P = currentPlan(), H = planHours(P), N = nextItem(P);
+  set("plan", `${cz(H.done)} z ${cz(H.plan)} hodin hotovo.`, N ? `Dál ${N.it.title.split(" – ")[0].toLowerCase()}${N.d === TODAY ? " dnes" : N.d === addDays(TODAY, 1) ? " zítra" : ""}.` : "Týden je splněný.");
+  const wk = d.ctl - (m.days[m.days.length - 8]?.ctl ?? d.ctl), E = engineSeries(), e = E[E.length - 1];
+  set("vykon", `Kondice je ${r0(d.ctl)}.`, Math.abs(wk) < .3 ? "Drží se." : `${wk > 0 ? "Roste" : "Klesá"} o ${dec(Math.abs(wk), 1)} za týden.`, `Únava ${r0(d.atl)}, forma ${r0(d.tsb)}${e ? `, motor ${dec(e.l, 1)} l kyslíku za minutu` : ""}.`);
+  const w = weightModel(); set("telo", w ? `${cz(w.last.w)} kg.` : "Tvoje tělo.", w?.T ? w.last.w > w.T.hi ? `Do cíle zbývá ${cz(w.last.w - w.T.hi)} kg.` : "Jsi v cílovém pásmu." : "Přidej první měření.", w ? `Poslední vážení ${fmtD(w.last.date)} Svaly, tuk, holeně a regenerace na jednom místě.` : "");
+  const sl = m.days.slice(-7).map(q => q.w?.sleep).filter(Boolean), s7 = sl.length ? mean(sl) : null;
+  set("spanek", s7 ? `Spíš ${cz(s7)} h.` : "Spánek.", s7 ? s7 >= 8 ? "To je přesně ono." : `Do osmi hodin chybí ${r0((8 - s7) * 60)} min.` : "Čekám na data.");
+  const A = S.acts.filter(a => diffDays(a.date, TODAY) < 28), h = A.reduce((a, x) => a + x.dur, 0) / 60; set("zaznam", `${A.length} tréninků za 28 dní.`, `${r0(h)} hodin práce.`, "Přehraj si kterýkoli z nich vteřinu po vteřině.");
+  set("data", S.source === "user" ? "Hodinky jsou napojené." : "Ukázková data.", S.source === "user" ? "Data chodí ráno a večer." : "Čekám na tvoje.", `${S.acts.length} tréninků a ${S.well.length} dní měření v kokpitu.`);
+}
+const MUSC = {
+  delt: "M66 100c-10 2-20 12-21 30 6 2 13-2 17-10 3-7 6-14 4-20Z", chest: "M108 102c-14-6-32-4-38 4-4 12 0 26 10 30 12 4 24 2 28-4Z", arm: "M59 128c-6 4-11 16-12 32 4 6 10 4 12-2 4-10 5-22 0-30Z",
+  abs: "M108 142c-8 2-16 2-20 0-2 26 0 56 8 84 4 6 9 10 12 10Z", quad: "M76 246c-6 30-6 64-1 94 6 8 18 8 23 0 5-28 8-54 6-80Z", shin: "M76 360c-3 26 2 54 6 84h6c2-26 6-54 5-82-5 6-13 4-17-2Z",
+  trap: "M108 88c-8 2-24 8-38 12 12 8 26 16 38 44Z", lat: "M70 112c-3 22 4 50 12 72 8-2 20-10 26-18v-18c-10-26-24-34-38-36Z", low: "M86 188c8-4 16-10 22-18v54c-8 0-18 0-24-2 1-12 2-22 2-34Z",
+  glute: "M80 228c-8 12-10 30-6 44 10 8 26 6 34-4v-40c-8 0-18 2-28 0Z", ham: "M74 282c-4 22-4 42 0 64 6 6 18 6 23 0 5-24 9-46 9-68-10 8-22 10-32 4Z", calf: "M74 356c-6 22-3 44 5 62 6 4 12 2 14-4 5-18 5-40 3-58-6 6-16 6-22 0Z"
+};
+const MNAME = { delt: "ramena", chest: "prsa", arm: "paže", abs: "břicho", quad: "přední stehna", shin: "holeně", trap: "trapézy", lat: "záda", low: "bedra", glute: "hýždě", ham: "zadní stehna", calf: "lýtka" };
+const MW = {
+  swim: { delt: 1, lat: 1, arm: .8, chest: .6, trap: .6, abs: .5, low: .3, glute: .3, quad: .2, calf: .2 }, bike: { quad: 1, glute: .8, ham: .5, calf: .5, low: .4, shin: .2, abs: .2 },
+  run: { calf: 1, ham: .8, quad: .8, glute: .8, shin: .7, abs: .3, low: .3 }, strength: Object.fromEntries(Object.keys(MNAME).map(k => [k, k === "shin" ? .3 : .6])), other: { quad: .3, glute: .3, ham: .3, calf: .3, abs: .2, low: .2 }
+};
+function renderMuscles() {
+  const L = {}; for (const k in MUSC) L[k] = 0;
+  for (const a of S.acts) if (diffDays(a.date, TODAY) < 7) for (const [k, w] of Object.entries(MW[a.sport] || MW.other)) L[k] += (a.tss || 0) * w;
+  const col = v => v < 8 ? "rgb(255 255 255/.16)" : v < 60 ? "var(--m1)" : v < 110 ? "var(--m2)" : v < 170 ? "var(--m3)" : "var(--m4)", body = Object.values(BODY).map(p => `<path d="${p}" fill="#a9c4ff" fill-opacity=".2"/>`).join("");
+  const fig = (n, K) => { const h = K.map(k => `<path d="${MUSC[k]}" fill="${col(L[k])}" fill-opacity=".88" stroke="#0b1330" stroke-width="1.2"><title>${MNAME[k]}: ${r0(L[k])}</title></path>`).join(""); return `<figure><svg viewBox="14 8 192 466" role="img" aria-label="${n}">${body}${h}<g transform="translate(220) scale(-1 1)">${h}</g>${K.includes("abs") ? `<path d="M97 160h26M97 180h26M99 200h22" stroke="#0b1330" stroke-width="1.6" stroke-opacity=".6"/>` : ""}</svg>${n}</figure>`; };
+  $("#mus").innerHTML = fig("Zepředu", ["delt", "chest", "arm", "abs", "quad", "shin"]) + fig("Zezadu", ["trap", "lat", "delt", "arm", "low", "glute", "ham", "calf"]);
+  const T = Object.entries(L).sort((a, b) => b[1] - a[1]); $("#musTxt").textContent = T[0][1] < 8 ? "Za posledních 7 dní není co zobrazit." : `Nejvíc dostaly ${T.slice(0, 3).map(t => MNAME[t[0]]).join(", ")}, nejmíň ${MNAME[T[T.length - 1][0]]}. Hodinky neposílají jednotlivé cviky, posilovnu proto rozkládám rovnoměrně.`;
+}
+function renderDonut() {
+  const A = S.acts.filter(a => diffDays(a.date, TODAY) < 90), t = {}; let all = 0; for (const a of A) { t[a.sport] = (t[a.sport] || 0) + a.dur; all += a.dur; }
+  const L = Object.entries(t).sort((a, b) => b[1] - a[1]); let p = 0; const g = L.map(([k, v]) => { const f = p; p += v / all * 100; return `${COL[k]} ${f}% ${p}%`; }).join(",");
+  $("#donut").innerHTML = all ? `<div class="ring" style="background:conic-gradient(${g})"><b>${r0(all / 60)}<small>hodin</small></b></div><ul>${L.map(([k, v]) => `<li><i style="background:${COL[k]}"></i>${SPORTS[k]}<b>${pct(v, all)} %</b></li>`).join("")}</ul>` : `<p class="note">Zatím bez tréninků.</p>`;
+}
+function renderPlanBoard() {
+  const P = currentPlan(), H = planHours(P), N = nextItem(P), f = TODAY.slice(0, 8) + "01", start = addDays(f, -dowMon(f)), mo = TODAY.slice(0, 7), t = parseISO(TODAY).toLocaleDateString("cs-CZ", { month: "long", year: "numeric" });
+  $("#calT").textContent = t[0].toUpperCase() + t.slice(1); let s = DOW.map(d => `<span>${d}</span>`).join("");
+  for (let i = 0; i < 42; i++) { const d = addDays(start, i); if (i % 7 === 0 && i && d.slice(0, 7) > mo) break; const out = d.slice(0, 7) !== mo, ac = actsOn(d), pl = d >= TODAY && !ac.length ? (P.days.find(q => q.date === d)?.items || []).filter(q => q.sport !== "other") : [];
+    s += `<div class="cd${out ? " out" : ""}${d === TODAY ? " now" : ""}">${+d.slice(8)}${ac.slice(0, 3).map(a => `<i style="background:${COL[a.sport]}" title="${esc(a.name)}">${SPORTS[a.sport]} ${r0(a.dur)} min</i>`).join("")}${pl.slice(0, 2).map(q => `<i class="pl" style="border-color:${COL[q.sport]}" title="${esc(q.title)}">${SPORTS[q.sport]} ${q.mins} min</i>`).join("")}</div>`; }
+  $("#cal").innerHTML = s; const pc = pct(H.done, H.plan);
+  $("#adh").innerHTML = `<h2>Tento týden</h2><p style="margin:10px 0 6px"><span class="big">${pc}</span><span class="bigu">% plánu</span></p><div class="hb"><span>Hotovo</span><div><i style="width:${clamp(pc, 0, 100)}%;background:var(--ice)"></i></div><b>${cz(H.done)} h</b></div><div class="hb"><span>Plán</span><div><i style="width:100%;background:var(--other)"></i></div><b>${cz(H.plan)} h</b></div>`;
+  $("#nxt").innerHTML = N ? `<h2>Další trénink</h2><p style="margin:10px 0 6px"><span class="big">${N.it.mins}</span><span class="bigu">min, ${N.d === TODAY ? "dnes" : fmtDL(N.d)}</span></p><p style="margin:0 0 6px">${esc(N.it.title)}</p>${N.it.steps?.length ? `<ol class="stp">${N.it.steps.map(q => `<li>${esc(q)}</li>`).join("")}</ol>` : ""}` : `<h2>Další trénink</h2><p class="note">Tento týden už nic nezbývá.</p>`;
+  const X = roadModel(); if (!X) { $("#wks").innerHTML = `<p class="note">Nastav datum závodu a uvidíš všechny týdny.</p>`; return; }
+  const W = [], C = { base: "--swim", build: "--bike", peak: "--run", taper: "--tsb" }; for (let d = P.mon, n = 0; d <= X.race && n < 60; d = addDays(d, 7), n++) { const mid = addDays(d, 3), ph = phaseOf(mid > X.race ? X.race : mid), v = X.plan(d < X.a ? X.a : d) ?? X.now; W.push({ d, ph, tss: ph === "taper" ? v * 7 * .55 : (v + 6 * Math.max(0, X.rate)) * 7 }); }
+  const top = Math.max(...W.map(w => w.tss)); $("#wks").innerHTML = W.map((w, i) => `<div class="wk${i ? "" : " now"}" title="Týden od ${fmtD(w.d)}: ${r0(w.tss)} TSS"><i style="height:${r0(18 + w.tss / top * 82)}px;background:var(${C[w.ph]})"></i><b>${r0(w.tss)}</b>${i % 2 ? "&nbsp;" : fmtD(w.d).replace(/\s/g, "")}</div>`).join("");
+}
+
 function renderBoards() {
-  renderHolo(); renderShin(); renderMotor(); renderDyn(); renderCurves(); renderSplits(); renderSpo2();
+  if (cur && document.body.classList.contains("cil") !== (bgMode() === "cil")) { const v = cur; cur = ""; mark(v); }
+  renderSay(); renderMuscles(); renderDonut(); renderPlanBoard(); renderHolo(); renderShin(); renderMotor(); renderDyn(); renderCurves(); renderSplits(); renderSpo2();
   const last = [...S.acts.map(a => a.date), ...S.well.map(w => w.date)].filter(d => d <= TODAY).sort().pop(); $("#todayDate").textContent = fmtDL(TODAY); $("#lastData").textContent = last ? (last === TODAY ? "data z dneška" : "data do " + fmtD(last)) : "";
   if (S.source === "user") document.body.classList.remove("boot");
-  if (S.db && S.source === "user" && !S.recReady) { S.recReady = true; if (!$("[data-view=zaznam]").hidden) openRec(S.recId); }
+  if (S.db && S.source === "user" && !S.recReady) { S.recReady = true; if (cur === "zaznam") openRec(S.recId); }
   const n = S.m.insights.length; $("#insMore").hidden = n <= 3; $("#insMore").textContent = $("#insights").classList.contains("all") ? "Jen nejdůležitější" : `Ukázat všech ${n}`;
 }
 Object.assign(GLOSS, {
@@ -202,23 +288,24 @@ Object.assign(GLOSS, {
   hrc: { t: "Křivka tepu", d: "Nejvyšší průměrný tep, který jsi v běhu udržel po danou dobu. Modrá je za rok, červená za posledních 42 dní.", dir: "mid", dirText: "Sama není lepší ani horší. Hodnota kolem 30 minut odpovídá prahu." },
   motor: { t: "Celkový motor", d: "VO2max krát hmotnost. Ukazuje, jestli roste samotná výkonnost, nebo VO2max stoupá jen díky hubnutí.", dir: "up" },
   spo2: { t: "Okysličení krve (SpO₂)", d: "Průměr z noci podle hodinek.", dir: "up", r: "Běžně 95–100 %. Zápěstí umí měřit níž, než je skutečnost." },
+  muscles: { t: "Zatížení svalů", d: "Zátěž každého tréninku rozdělená na svaly, které daný sport nejvíc používá. Je to odhad, ne měření.", dir: "mid", dirText: "Růžové svaly potřebují den dva klidu. Dlouho nezatížené si řekni v posilovně." },
   shinrun: { t: "Holeně a běh", d: "Sloupce jsou bolest z ranního check-inu, červené tečky dny, kdy jsi běžel. Větší tečka je delší běh.", dir: "down" }
 });
 
 /* ---------------- Start ---------------- */
 async function initBoards() {
   addEventListener("hashchange", route);
-  let t, w0 = innerWidth; addEventListener("resize", () => { if (innerWidth === w0) return; w0 = innerWidth; clearTimeout(t); t = setTimeout(() => { redraw(); if (!$("[data-view=zaznam]").hidden) openRec(S.recId); }, 150); });
+  let t, w0 = innerWidth; addEventListener("resize", () => { if (innerWidth === w0) return; w0 = innerWidth; clearTimeout(t); t = setTimeout(() => { go(cur, false); redraw(); if (cur === "zaznam") openRec(S.recId); }, 150); });
   $("#jarvisBtn").onclick = () => document.body.classList.contains("jarvis") ? closeJarvis() : openJarvis(); $("#jClose").onclick = closeJarvis;
-  addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("jarvis") && innerWidth < 1360) closeJarvis(); });
-  $("#jAsk").onclick = () => { openJarvis(); $("#q").focus(); }; $("#jSpeak").onclick = e => speak($("#jsay").textContent, e.target);
+  addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("jarvis") && !document.body.classList.contains("solo")) closeJarvis(); });
+  $("#jAsk").onclick = () => { openJarvis(); $("#q").focus(); }; $("#jSpeak").onclick = e => speak($("#verdict").textContent + " " + $("#jsay").textContent, e.target);
   $("#jLoud").checked = loud; $("#jLoud").onchange = e => { loud = e.target.checked; try { localStorage.setItem("tk_loud", loud ? "1" : "0"); } catch (err) {} };
   $("#holoSeg").onclick = e => { const b = e.target.closest("button"); if (b) { holoMode = b.dataset.h; renderHolo(); } };
   $("#insMore").onclick = () => { $("#insights").classList.toggle("all"); renderBoards(); };
   $("#acts").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) { openRec(b.dataset.open); $("#recCard").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); } });
   $("#noDef").onclick = () => { S.profile = { ...S.profile, noDeficit: S.profile.noDeficit === TODAY ? "" : TODAY }; render(); saveProfile(); };
-  if (innerWidth >= 1360 && location.hash !== "#kouc") document.body.classList.add("jarvis");
-  route();
+  $("#p_bg").onchange = e => { S.profile = { ...S.profile, bg: e.target.value }; const v = cur; cur = ""; mark(v); saveProfile(); };
+  initCarousel(); route();
   if (!window.claude?.use) return;
   if (S.source === "demo") { document.body.classList.add("boot"); setTimeout(() => document.body.classList.remove("boot"), 10000); }
   window.claude.use("db").then(db => db?.doc("perf/curves").onSnapshot(s => { S.curves = s.exists ? s.data() : null; if (S.m) renderCurves(); }, () => {})).catch(() => {});
