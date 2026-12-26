@@ -199,9 +199,10 @@ function insights(m) {
   if (L.rhrBase && m.rhr7 && m.rhr7 > L.rhrBase + 4) add("warn", "Zvýšený klidový tep", `${r0(m.rhr7)} tepů/min vs. normál ${r0(L.rhrBase)}. Může jít o únavu, stres nebo začínající nemoc.`, "RHR");
   if (m.sleep7 && m.sleep7 < 7) add("warn", "Málo spánku", `Průměr ${r1(m.sleep7).toLocaleString("cs-CZ")} h za 7 dní. Při tomhle objemu tréninku potřebuješ 8+ h.`, "Spánek", "Jak zlepšit spánek při triatlonovém tréninku?");
   if (m.polar.has) {
-    if (m.polar.mid > 0.2) add("warn", "Moc času v šedé zóně", `${r0(m.polar.mid * 100)} % času v Z3. Lehké tréninky jezdi lehčeji, těžké těžší (cíl 80/20).`, "Zóny", "Mám moc času v Z3. Jak přestavět týden na 80/20?");
-    else if (m.polar.low >= 0.75 && m.polar.high < 0.05) add("info", "Chybí intenzivní trénink", `${r0(m.polar.low * 100)} % času v Z1–2, jen ${r0(m.polar.high * 100)} % v Z4–5. Základ je dobrý, ale pro rychlost přidej 1 intervalový trénink týdně (cíl 10–20 % v Z4–5).`, "Zóny", "Skoro netrénuji v Z4–5. Jaký intervalový trénink mám přidat?");
-    else if (m.polar.low >= 0.75) add("good", "Polarizovaná intenzita", `${r0(m.polar.low * 100)} % v Z1–2, ${r0(m.polar.high * 100)} % v Z4–5. Tak trénují elitní vytrvalci.`, "Zóny");
+    // cíl kolem 70/30: při objemu do 8 h týdně je 80/20 zbytečně měkké
+    if (m.polar.low < 0.55) add("warn", "Moc tvrdý mix", `Jen ${r0(m.polar.low * 100)} % času v Z1–2. Lehké tréninky jezdi opravdu lehce, ať na intervaly zbyde síla (cíl kolem 70/30).`, "Zóny", "Trénuju moc tvrdě. Co ubrat, abych nepřišel o intervaly?");
+    else if (m.polar.low > 0.82) add("info", "Chybí intenzita", `${r0(m.polar.low * 100)} % času v Z1–2 a ${r0(m.polar.high * 100)} % v Z4–5. Při tvém objemu potřebuješ víc svižného, 2–3 kvalitní tréninky týdně (cíl kolem 70/30).`, "Zóny", "Kam mi v týdnu přidat intenzitu?");
+    else add("good", "Dobrý mix intenzity", `${r0(m.polar.low * 100)} % v Z1–2, ${r0(m.polar.mid * 100)} % v Z3, ${r0(m.polar.high * 100)} % v Z4–5. Sedí na tréninkový týden do 8 hodin.`, "Zóny");
   }
   const rd = m.radar; if (rd) { const ab = abilityScores(TODAY), k = [0, 1, 2].sort((a, b) => ab[a].score - ab[b].score)[0], w = ab[k], nm = ["plavání", "kolo", "běh po kole"][k];
     if (w.score < 90 && w.cur) add("info", `Největší rezerva: ${nm}`, `Výkonnost ${w.score}/100. Tvůj čas ${fmtT(w.cur)} proti ~${fmtT(w.bench)} typického amatéra na ${RACE[P.raceType].label}. Tady ušetříš nejvíc minut, víc v sekci Závodní potenciál.`, "Radar", `Moje největší rezerva je ${nm}. Jak ho do závodu nejvíc zrychlit?`);
@@ -357,9 +358,9 @@ function renderZones(m) {
   if (!sum) { $("#zTotal").innerHTML = ""; $("#zSports").innerHTML = `<p class="note">Žádná data o zónách za 28 dní.</p>`; $("#polar").innerHTML = ""; $("#polarPill").innerHTML = ""; return; }
   $("#zTotal").innerHTML = bar(z, true);
   $("#zSports").innerHTML = ["swim", "bike", "run"].filter(s => m.zonesSport[s]).map(s => { const a = m.zonesSport[s], t = a.reduce((x, y) => x + y, 0); return `<div class="zrow"><span class="sport"><i class="b-${s}"></i>${SPORTS[s]}</span><div class="zbar">${bar(a)}</div><span class="num note" style="text-align:right">${r0(t / 60)} h</span></div>`; }).join("");
-  const p = m.polar, ok = p.low >= 0.75 && p.mid <= 0.2;
-  $("#polarPill").innerHTML = `<span class="pill ${ok ? "good" : "warn"}">${ok ? "80/20 ✓" : "mimo 80/20"}</span>`;
-  $("#polar").innerHTML = `<div><small data-tip="polarLow">Lehce Z1–2</small><b>${r0(p.low * 100)} %</b><span> cíl ~80 %</span></div><div><small data-tip="polarMid">Šedá Z3</small><b>${r0(p.mid * 100)} %</b><span> cíl ≤ 10 %</span></div><div><small data-tip="polarHigh">Těžce Z4–5</small><b>${r0(p.high * 100)} %</b><span> cíl 10–20 %</span></div>`;
+  const p = m.polar, ok = p.low >= 0.55 && p.low <= 0.82;
+  $("#polarPill").innerHTML = `<span class="pill ${ok ? "good" : "warn"}">${ok ? "70/30 ✓" : p.low > 0.82 ? "chybí intenzita" : "moc tvrdě"}</span>`;
+  $("#polar").innerHTML = `<div><small data-tip="polarLow">Lehce Z1–2</small><b>${r0(p.low * 100)} %</b><span> cíl ~70 %</span></div><div><small data-tip="polarMid">Tempo Z3</small><b>${r0(p.mid * 100)} %</b><span> cíl 10–20 %</span></div><div><small data-tip="polarHigh">Těžce Z4–5</small><b>${r0(p.high * 100)} %</b><span> cíl 10–20 %</span></div>`;
 }
 
 function drawRadar() {
@@ -797,7 +798,7 @@ function rulesTurn() {
 Zásady:
 - Opírej se o čísla z dat níže (CTL/ATL/TSB, HRV, spánek, zóny, radar). Když něco chybí, řekni to a nevymýšlej si.
 - Doporučení dávej konkrétně: délka, intenzita (zóna, % FTP, tempo/km, tempo/100 m), struktura intervalů.
-- Používej principy: polarizovaný trénink 80/20, progresivní přetížení max. +5–7 CTL/týden, odlehčovací týden po 2–3 týdnech, ladění před závodem, posilovna 2× týdně (mimo období ladění 1×).
+- Používej principy: při mém objemu do 8 h týdně NE 80/20, ale zhruba 70/30 s 2–3 kvalitními tréninky týdně (intervaly, tempo, práh), progresivní přetížení max. +5–7 CTL/týden, odlehčovací týden po 2–3 týdnech, ladění před závodem, posilovna 2× týdně (mimo období ladění 1×).
 - Plány dávej jako markdown tabulku. Jinak krátké odstavce a odrážky. Max. ~250 slov, pokud nechci víc.
 - Při bolesti, nemoci nebo varovných příznacích doporuč lékaře/fyzioterapeuta.
 - Pro detaily použij nástroje get_activities, get_wellness, get_load, get_body a get_checkins.
@@ -1380,9 +1381,9 @@ const GLOSS = {
   steps: { t: "Kroky", d: "Průměrný počet kroků za den. Doplňková aktivita mimo trénink.", dir: "mid", dirText: "Hodně kroků je fajn, ale ve dnech těžkého tréninku nepotřebuješ extra chůzi.", r: "7–10 tisíc denně je zdravý základ." },
   pmc: { t: "Graf kondice, únavy a formy", d: "Performance Management Chart. Modrá = kondice (CTL), červená = únava (ATL), zelená = forma (TSB), šedé sloupce = denní zátěž (TSS). Najeď myší do grafu pro hodnoty konkrétního dne.", dir: "mid", dirText: "Cíl: modrá čára pomalu stoupá, zelená v tréninku mírně pod nulou a před závodem nad nulou." },
   weekly: { t: "Týdenní objem", d: "Hodiny tréninku v jednotlivých týdnech podle disciplín. Čárkovaná čára je tvůj cíl z profilu, poslední sloupec je rozběhnutý týden.", dir: "mid", dirText: "Ideál jsou postupně rostoucí schody a každý 3.–4. týden menší sloupec na odpočinek." },
-  zones: { t: "Intenzita (tepové zóny)", d: "Kolik času trávíš v jednotlivých tepových zónách. Nejlepší výsledky přináší polarizovaný trénink 80/20: většina lehce, malá část opravdu těžce, minimum ve střední zóně.", dir: "mid", r: "Z1–2 ~80 % · Z3 do 10 % · Z4–5 10–20 %" },
-  polarLow: { t: "Lehce (Z1–2)", d: "Aerobní základ: buduje vytrvalost, kapiláry a mitochondrie, přitom moc neunavuje.", dir: "up", dirText: "Kolem 80 % je ideál.", now: m => [`${r0(m.polar.low * 100)} %`, m.polar.low >= .75 ? "good" : "warn"] },
-  polarMid: { t: "Šedá zóna (Z3)", d: "Tempo, které je moc těžké na regeneraci a moc lehké na pořádný podnět. Typická chyba amatérů.", dir: "down", dirText: "Méně = lepší, do 10 %.", now: m => [`${r0(m.polar.mid * 100)} %`, m.polar.mid <= .1 ? "good" : m.polar.mid <= .2 ? "warn" : "bad"] },
+  zones: { t: "Intenzita (tepové zóny)", d: "Kolik času trávíš v jednotlivých tepových zónách. Pravidlo 80/20 je pro velké objemy. Do 8 hodin týdně počítám s poměrem kolem 70/30: méně hodin, víc kvality.", dir: "mid", r: "Z1–2 ~70 % · Z3 10–20 % · Z4–5 10–20 %" },
+  polarLow: { t: "Lehce (Z1–2)", d: "Aerobní základ: buduje vytrvalost, kapiláry a mitochondrie, přitom moc neunavuje.", dir: "up", dirText: "Kolem 70 % je při tvém objemu ideál.", now: m => [`${r0(m.polar.low * 100)} %`, m.polar.low >= .55 && m.polar.low <= .82 ? "good" : "warn"] },
+  polarMid: { t: "Tempo (Z3)", d: "Svižné tempo pod prahem, blízko tomu, co poběžíš v závodě. Při malém objemu má v tréninku místo.", dir: "mid", dirText: "Dobré je 10–20 %. Nad 30 % už ubírá sílu na intervaly.", now: m => [`${r0(m.polar.mid * 100)} %`, m.polar.mid <= .25 ? "good" : m.polar.mid <= .35 ? "warn" : "bad"] },
   polarHigh: { t: "Těžce (Z4–5)", d: "Intervaly na prahu a nad ním. Zvyšují rychlost a VO2max, ale hodně unavují.", dir: "mid", dirText: "Ideál 10–20 %. Méně = chybí rychlost, víc = riziko přetížení.", now: m => [`${r0(m.polar.high * 100)} %`, m.polar.high >= .05 && m.polar.high <= .22 ? "good" : "warn"] },
   z1: { t: "Z1 Regenerace", d: "Velmi lehce: rozjetí, vyjetí, regenerační tréninky. Prokrvení bez únavy.", dir: "mid" },
   z2: { t: "Z2 Aerobní", d: "Základ vytrvalosti. Zvládneš mluvit v celých větách. Tady má být většina tréninku.", dir: "mid" },
