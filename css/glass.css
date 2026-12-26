@@ -432,3 +432,10 @@ input:not([type=checkbox],[type=range]),select,textarea{border-radius:12px!impor
 @media(min-width:761px){.hud .gear{display:none}}.hud .gear{color:var(--ink);display:grid;place-items:center;width:44px;height:44px;margin:-8px -10px -8px -8px}.hud .gear svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}@media(min-width:761px){.hud .gear{display:none}}
 h1,.vit b,.kpi .v,.big,.mot b,.dy b,.road-head b,.core .cn{font-kerning:none}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* ===== Tréninkový blok ===== */
+.blokw{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));gap:8px;align-items:end;margin-bottom:12px}
+.blokw button{min-width:0;min-height:112px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;padding:8px 2px;border:1px solid transparent;border-radius:14px;background:none;color:var(--muted);font:inherit;font-size:13px;cursor:pointer}
+.blokw i{width:min(100%,44px);border-radius:8px;background:var(--run);opacity:.5}.blokw b{color:var(--ink);font-weight:500;font-size:16px}
+.blokw [aria-pressed=true]{background:rgb(255 255 255/.12);border-color:rgb(255 255 255/.4);color:var(--ink)}.blokw [aria-pressed=true] i{opacity:1}
+#blokN{margin:0 0 12px;font-size:15px}

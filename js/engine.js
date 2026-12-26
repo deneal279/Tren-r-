@@ -28,7 +28,7 @@ const RACE = {
 const DEFAULT_PROFILE = { name: "Sportovec", pSwim: "", pBike: "", pRun: "", prSwimKm: "", prRideKm: "", prRun10: "", cutRate: 0.3, maxHr: 188, restHr: 46, lthr: 0, weight: 0, ftp: 250, runPace: "4:45", css: "1:45", weeklyHours: 10, strengthGoal: 2, raceType: "70.3", raceName: "Ironman 70.3", raceDate: addDays(TODAY, 68) };
 
 const S = { profile: { ...DEFAULT_PROFILE }, userActs: [], userWell: [], acts: [], well: [], source: "demo", range: 90, m: null, actsShown: 12, db: null };
-S.aiPlan = null; S.planMode = "auto"; S.ovr = {}; S.body = []; S.memory = []; S.checkins = {}; S.sleeplog = {};
+S.aiPlan = null; S.blok = null; S.planMode = "auto"; S.ovr = {}; S.body = []; S.memory = []; S.checkins = {}; S.sleeplog = {};
 try { const r = localStorage.getItem("tk_range"); if (r) S.range = +r || 90; S.planMode = localStorage.getItem("tk_planMode") || "auto"; } catch (e) {}
 
 /* ---------------- Demo data ---------------- */
@@ -545,8 +545,10 @@ function autoPlan() {
   }
   return { mon, ph, recovery, H, days, source: "auto" };
 }
+// týden domluveného bloku; plán uložený přímo na daný týden má přednost
+const blokWeek = mon => S.blok?.weeks.find(w => w.mon === mon) || null;
 function currentPlan() {
-  const auto = autoPlan(), ai = S.aiPlan && S.aiPlan.mon === auto.mon ? S.aiPlan : null;
+  const auto = autoPlan(), ai = S.aiPlan && S.aiPlan.mon === auto.mon ? S.aiPlan : blokWeek(auto.mon);
   if (S.planMode === "ai" && ai) return { ...auto, days: ai.days, note: ai.note, source: "ai", hasAi: true, H: ai.days.reduce((a, d) => a + d.items.reduce((x, i) => x + (i.sport === "other" ? 0 : i.mins), 0), 0) / 60 };
   return { ...auto, hasAi: !!ai };
 }
@@ -772,6 +774,7 @@ function coachContext() {
   lines.push(`REGENERACE: připravenost ${Number.isFinite(L.ready) ? r0(L.ready) : "?"} /100; HRV dnes ${w?.hrv ?? "?"} ms, 7d ${f(L.hrv7)}, normál ${f(L.hrvBase)}±${f(L.hrvSd)}; klidový tep dnes ${w?.rhr ?? "?"}, 7d ${f(m.rhr7)}, normál ${f(L.rhrBase)}; spánek dnes ${w?.sleep ?? "?"} h, 7d ${f(m.sleep7)} h; Body Battery ${w?.bb ?? "?"}; stres ${w?.stress ?? "?"}.`);
   if (ZN) lines.push(`TRÉNINKOVÉ ZÓNY: ${zonesText()}`);
   if (S.plan) lines.push(`PLÁN TOHOTO TÝDNE (${S.plan.source === "ai" ? "od trenéra" : "automatický"}, fáze ${PHASE[S.plan.ph]}${S.plan.recovery ? ", odlehčovací" : ""}): ` + S.plan.days.map(d => `${d.date}: ${d.items.map(i => `${i.title} ${i.mins} min`).join(" + ") || "volno"}`).join("; "));
+  if (S.blok) lines.push(`DOMLUVENÝ BLOK „${S.blok.title}“ (drž se ho, měň jen když si o to řeknu nebo kvůli bolesti a únavě): ${S.blok.rules} ` + S.blok.weeks.filter(w => addDays(w.mon, 6) >= TODAY).slice(0, 3).map(w => `Týden ${w.mon} ${w.name}: ` + w.days.map((d, i) => `${DOW[i]} ${d.items.map(x => `${x.title}${x.mins ? ` ${x.mins} min` : ""}`).join(" + ")}`).join("; ")).join(" | "));
   try { const X = racePotential(); if (X.ok) lines.push(`ZÁVODNÍ POTENCIÁL (${X.R.label}): moje časy plav/kolo/běh po kole ${X.own.map(v => v ? fmtT(v) : "?").join(" / ")}; z dat ${X.data.map(v => v ? fmtT(v) : "?").join(" / ")}; realistický cíl ${X.pot.map(p => fmtT(p[0]) + "–" + fmtT(p[1])).join(" / ")}${X.fade != null ? `; běh po kole o ${r0(X.fade * 100)} % pomalejší než čerstvý` : ""}.`); } catch (e) {}
   { const B = bodyLatest(), T = B ? bodyTarget(B) : null; if (B) lines.push(`SLOŽENÍ TĚLA (${B.date}, ${B.source || "váha"}): hmotnost ${B.weight} kg, výška ${B.height || "?"} cm, tuk ${B.fatPct} % (${B.fatKg ?? "?"} kg), aktivní hmota ${B.ffm ?? "?"} kg, kosterní svalstvo ${B.skmPct ?? "?"} %, voda ${B.waterPct ?? "?"} %, viscerální tuk ${B.visceral ?? "?"} (norma 1–9), BMR ${B.bmr ?? "?"} kcal, BMI ${B.bmi ?? "?"}${B.seg?.musclePct ? `, svaly segmenty % normy: paže ${B.seg.musclePct.la}/${B.seg.musclePct.ra}, trup ${B.seg.musclePct.tr}, nohy ${B.seg.musclePct.ll}/${B.seg.musclePct.rl}` : ""}${T ? `; cílová hmotnost při 18–20 % tuku ${r0(T.lo)}–${r0(T.hi)} kg` : ""}; zvolené tempo hubnutí ${S.profile.cutRate || 0} kg týdně (deficit periodizovaný: plný ve dnech volna, poloviční při klíčových trénincích, nikdy pod BMR).`); }
   lines.push(`POZNÁMKA K DATŮM: Zátěž tréninků = vlastní watty > vlastní RPE > RPE z Garminu > tep. Na trenažéru bez wattmetru je tep nízký a zátěž z tepu podhodnocená. Posilovna se počítá z RPE, ne z tepových zón.`);
@@ -1522,6 +1525,12 @@ async function initDB() {
   db.collection("body").onSnapshot(snap => { S.body = snap.docs.map(d => d.data()).filter(b => b && b.date && b.weight).sort((a, b) => a.date.localeCompare(b.date)); applyData(); }, () => {});
   db.doc("overrides/activities").onSnapshot(s => { const d = s.exists ? s.data() : null; S.ovr = d && d.items && typeof d.items === "object" ? d.items : {}; applyData(); }, () => {});
   db.doc("coach/plan").onSnapshot(s => { const d = s.exists ? s.data() : null; S.aiPlan = d && Array.isArray(d.days) && d.mon ? d : null; if (S.m) { renderPlan(); renderTodayWorkout(); } }, () => {});
+  db.doc("coach/blok").onSnapshot(s => {
+    const d = s.exists ? s.data() : null; S.blok = d && Array.isArray(d.weeks) && d.weeks.every(w => w?.mon && Array.isArray(w.days)) ? d : null;
+    // nový blok se jednou sám zapne, pak platí volba uživatele
+    try { if (S.blok && localStorage.getItem("tk_blok") !== S.blok.createdAt) { localStorage.setItem("tk_blok", S.blok.createdAt); localStorage.setItem("tk_planMode", "ai"); S.planMode = "ai"; } } catch (e) { S.planMode = "ai"; }
+    if (S.m) { renderPlan(); renderTodayWorkout(); renderSay(); renderPlanBoard(); }
+  }, () => {});
   db.doc("athlete/profile").onSnapshot(s => { if (s.exists) { S.profile = { ...DEFAULT_PROFILE, ...s.data() }; applyData(); } }, () => {});
   const sub = (c, key, setter) => db.collection(c).onSnapshot(snap => { const items = []; snap.docs.forEach(d => { const b = d.data(); if (Array.isArray(b?.items)) items.push(...b.items); }); setter(items); if (!snap.metadata.fromCache) { got[key] = true; if (got.a) { clearTimeout(timer); if (/nepodařilo/.test($("#importStatus").textContent)) $("#importStatus").textContent = ""; } } applyData(); }, () => { clearTimeout(timer); });
   sub("activities", "a", it => { S.userActs = it.filter(a => a && a.date && a.sport); });

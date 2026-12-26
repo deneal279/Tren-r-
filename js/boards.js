@@ -259,10 +259,22 @@ function renderDonut() {
   const L = Object.entries(t).sort((a, b) => b[1] - a[1]); let p = 0; const g = L.map(([k, v]) => { const f = p; p += v / all * 100; return `${COL[k]} ${f}% ${p}%`; }).join(",");
   $("#donut").innerHTML = all ? `<div class="ring" style="background:conic-gradient(${g})"><b>${r0(all / 60)}<small>hodin</small></b></div><ul>${L.map(([k, v]) => `<li><i style="background:${COL[k]}"></i>${SPORTS[k]}<b>${pct(v, all)} %</b></li>`).join("")}</ul>` : `<p class="note">Zatím bez tréninků.</p>`;
 }
+let blokI = -1;
+function renderBlok() {
+  const B = S.blok; $("#blokCard").hidden = !B; if (!B) return;
+  const W = B.weeks, sum = (w, f) => w.days.reduce((a, d) => a + d.items.reduce((x, i) => x + (f(i) ? i.mins || 0 : 0), 0), 0), n = W.findIndex(w => addDays(w.mon, 6) >= TODAY);
+  if (blokI < 0 || blokI >= W.length) blokI = n < 0 ? W.length - 1 : n;
+  const w = W[blokI], top = Math.max(...W.map(q => sum(q, i => i.sport === "run")));
+  $("#blokT").textContent = `Blok: ${B.title}`; $("#blokS").textContent = `${W.length} týdnů, ${fmtD(W[0].mon)}–${fmtD(addDays(W[W.length - 1].mon, 6))} Sloupce jsou minuty běhu. Klepni na týden.`;
+  $("#blokW").innerHTML = W.map((q, i) => { const m = sum(q, x => x.sport === "run"); return `<button type="button" data-i="${i}" aria-pressed="${i === blokI}" aria-label="Týden ${i + 1}, ${esc(q.name)}, běh ${m} minut"><b>${m}</b><i style="height:${r0(10 + m / top * 54)}px"></i><span>${i + 1}. týden</span></button>`; }).join("");
+  $("#blokN").innerHTML = `<b>${blokI + 1}. týden, ${esc(w.name)}.</b> ${esc(w.note)} Celkem ${cz(sum(w, i => i.sport !== "other") / 60)} h a k tomu sobota.`;
+  $("#blokD").innerHTML = w.days.map((d, i) => `<div class="day${d.date === TODAY ? " is-today" : ""}"><h4><span>${DOW[i]}</span><span class="note">${fmtD(d.date)}</span></h4>${d.items.map(x => itemHTML(x, false)).join("") || `<div class="rest">Volno</div>`}</div>`).join("");
+}
 function renderPlanBoard() {
+  renderBlok();
   const P = currentPlan(), H = planHours(P), N = nextItem(P), f = TODAY.slice(0, 8) + "01", start = addDays(f, -dowMon(f)), mo = TODAY.slice(0, 7), t = parseISO(TODAY).toLocaleDateString("cs-CZ", { month: "long", year: "numeric" });
   $("#calT").textContent = t[0].toUpperCase() + t.slice(1); let s = DOW.map(d => `<span>${d}</span>`).join("");
-  for (let i = 0; i < 42; i++) { const d = addDays(start, i); if (i % 7 === 0 && i && d.slice(0, 7) > mo) break; const out = d.slice(0, 7) !== mo, ac = actsOn(d), pl = d >= TODAY && !ac.length ? (P.days.find(q => q.date === d)?.items || []).filter(q => q.sport !== "other") : [];
+  for (let i = 0; i < 42; i++) { const d = addDays(start, i); if (i % 7 === 0 && i && d.slice(0, 7) > mo) break; const out = d.slice(0, 7) !== mo, ac = actsOn(d), pl = d >= TODAY && !ac.length ? ((d > addDays(P.mon, 6) && S.planMode === "ai" ? blokWeek(addDays(d, -dowMon(d))) : P)?.days.find(q => q.date === d)?.items || []).filter(q => q.sport !== "other") : [];
     s += `<div class="cd${out ? " out" : ""}${d === TODAY ? " now" : ""}">${+d.slice(8)}${ac.slice(0, 3).map(a => `<i style="background:${COL[a.sport]}" title="${esc(a.name)}">${SPORTS[a.sport]} ${r0(a.dur)} min</i>`).join("")}${pl.slice(0, 2).map(q => `<i class="pl" style="border-color:${COL[q.sport]}" title="${esc(q.title)}">${SPORTS[q.sport]} ${q.mins} min</i>`).join("")}</div>`; }
   $("#cal").innerHTML = s; const pc = pct(H.done, H.plan);
   $("#adh").innerHTML = `<h2>Tento týden</h2><p style="margin:10px 0 6px"><span class="big">${pc}</span><span class="bigu">% plánu</span></p><div class="hb"><span>Hotovo</span><div><i style="width:${clamp(pc, 0, 100)}%;background:var(--ice)"></i></div><b>${cz(H.done)} h</b></div><div class="hb"><span>Plán</span><div><i style="width:100%;background:var(--other)"></i></div><b>${cz(H.plan)} h</b></div>`;
@@ -304,6 +316,7 @@ async function initBoards() {
   $("#insMore").onclick = () => { $("#insights").classList.toggle("all"); renderBoards(); };
   $("#acts").addEventListener("click", e => { const b = e.target.closest("[data-open]"); if (b) { openRec(b.dataset.open); $("#recCard").scrollIntoView({ behavior: calm.matches ? "auto" : "smooth" }); } });
   $("#noDef").onclick = () => { S.profile = { ...S.profile, noDeficit: S.profile.noDeficit === TODAY ? "" : TODAY }; render(); saveProfile(); };
+  $("#blokW").onclick = e => { const b = e.target.closest("button"); if (b) { blokI = +b.dataset.i; renderBlok(); $(`#blokW [data-i="${blokI}"]`).focus(); } };
   $("#p_bg").onchange = e => { S.profile = { ...S.profile, bg: e.target.value }; const v = cur; cur = ""; mark(v); saveProfile(); };
   initCarousel(); route();
   if (!window.claude?.use) return;
