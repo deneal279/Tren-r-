@@ -30,7 +30,17 @@ const GATE = {
 /* ---------------- Kolik smím běžet ---------------- */
 function runCap(date = TODAY) {
   const L = S.acts.filter(a => a.sport === "run" && a.dist && a.date < date && diffDays(a.date, date) <= 30).sort((a, b) => b.dist - a.dist)[0];
-  const back = !L, best = L ? L.dist : 3; return { best, date: L?.date || null, cap: back ? 4 : best * 1.1, back };
+  const back = !L, best = L ? L.dist : 3, J = runJump(addDays(date, -1)), wait = J && !J.ok && J.a.dist >= best * .99; return { best, date: L?.date || null, cap: back ? 4 : wait ? Math.max(J.prev * 1.1, best * .75) : best * 1.1, back, wait };
+}
+
+// skok: běh o víc než 30 % delší než nejdelší za 30 dní před ním; platí 14 dní, nebo dokud holeně druhý den po něm nehlásí nejvýš 2/10
+function runJump(date = TODAY) {
+  for (const a of S.acts.filter(a => a.sport === "run" && a.dist >= 5 && a.date <= date && diffDays(a.date, date) < 14).sort((a, b) => b.dist - a.dist)) {
+    const prev = Math.max(0, ...S.acts.filter(b => b.sport === "run" && b.dist && b.date < a.date && diffDays(b.date, a.date) <= 30).map(b => b.dist)); if (!prev || a.dist <= prev * 1.3) continue;
+    const sh = [1, 2].map(k => S.checkins[addDays(a.date, k)]).filter(Boolean), ok = !!S.checkins[addDays(a.date, 2)] && sh.every(c => c.shin <= 2);
+    return { a, prev, pct: r0((a.dist / prev - 1) * 100), ok, days: diffDays(a.date, date) };
+  }
+  return null;
 }
 
 /* ---------------- Tempa z testu ---------------- */
@@ -77,6 +87,11 @@ function adaptPlan(p) {
   const setKm = (it, km) => { it.mins = Math.max(15, r0(it.mins * km / it.km)); it.km = km; it.title = it.title.replace(/\d+(?:,\d+)? km/, km1(km) + " km"); it.tss = r0(it.tss * km / (it.km0 || km)); };
   days.forEach(d => d.items.forEach(i => { i.km0 = i.km; i.steps = i.steps.map(s => rePace(s, paceShift(d.date))); }));
   if (testNow() && days.some(d => d.date > S.profile.t5.date && d.items.some(i => i.sport === "run" && i.key)) && diffDays(S.profile.t5.date, TODAY) < 42) log.push(`Tempa počítám z testu 5 km (${mmss(testNow().sec)}).`);
+  const J = runJump();
+  if (J && !J.ok) {
+    log.push(`Běh ${fmtD(J.a.date)} ${km1(J.a.dist)} km byl o ${J.pct} % delší než tvoje maximum za měsíc. ${J.days < 2 ? "Další běh nejdřív za dva dny a vyplň check-in dva dny po sobě." : `Dokud check-in nepotvrdí holeně do 2/10, je strop ${km1(Math.floor(runCap(addDays(TODAY, 1)).cap * 10) / 10)} km.`}`);
+    days.forEach(d => { const n = diffDays(J.a.date, d.date); if (n < 1 || n > 2 || d.date < TODAY) return; d.items = d.items.filter(i => i.sport !== "run").map(i => i.sport === "strength" && /noh/i.test(i.title) ? { ...i, steps: ["Den po dlouhém běhu: váhy o třetinu níž, RPE do 5, výpony jen bez bolesti.", ...i.steps] } : i); });
+  }
   // zmeškaný hlavní běh: druhý den ho lze dohnat, později už ne
   for (let j = 0; j < ix; j++) {
     const k = find(j, ["q", "test"]); if (k < 0) continue; let ran = false; for (let t = j; t <= ix; t++) if (ranOn(days[t].date).length) ran = true; if (ran) continue;
@@ -145,7 +160,7 @@ function ladderData() {
 }
 function renderLadder() {
   const el = $("#ladder"), C = runCap(), { R, at10 } = ladderData(), W = Math.max(280, el.clientWidth || 600), H = 230, l = 28, b = 26, t = 18, top = Math.max(10, ...R.map(r => Math.max(r.done, r.plan))) * 1.08, bw = (W - l - 6) / R.length, y = v => t + (1 - v / top) * (H - t - b);
-  $("#ladS").textContent = `${C.back ? "Za 30 dní žádný běh, začni na 4 km." : `Dnes nejvýš ${km1(Math.floor(C.cap * 10) / 10)} km v jednom běhu.`}${at10 ? ` 10 km v kuse vychází na týden do ${fmtD(at10)}` : ""}`;
+  $("#ladS").textContent = `${C.back ? "Za 30 dní žádný běh, začni na 4 km." : runJump()?.days < 2 && !runJump().ok ? "Teď dva dny bez běhu, ať se ozvou holeně." : `Dnes nejvýš ${km1(Math.floor(C.cap * 10) / 10)} km v jednom běhu.`}${R.some(r => r.done >= 10) ? " 10 km v kuse už máš." : at10 ? ` 10 km v kuse vychází na týden do ${fmtD(at10)}` : ""}`;
   let s = [0, 5, 10].filter(v => v < top).map(v => `<line class="gridl" x1="${l}" x2="${W - 6}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`).join("");
   R.forEach((r, i) => { const x = l + i * bw + bw * .16, w = bw * .68, v = Math.max(r.done, r.plan), fut = r.plan > r.done; if (v) s += `<rect x="${x}" y="${y(v)}" width="${w}" height="${y(0) - y(v)}" rx="4" fill="var(--run)" fill-opacity="${fut ? .2 : .9}"${fut ? ` stroke="var(--run)" stroke-dasharray="4 3"` : ""}><title>Týden od ${fmtD(r.m)}: ${km1(v)} km${fut ? " v plánu" : ""}</title></rect>${bw > 24 ? `<text class="ax" x="${x + w / 2}" y="${y(v) - 5}" text-anchor="middle" style="fill:var(--ink)">${km1(v)}</text>` : ""}`; if (i % (bw < 34 ? 3 : 2) === 0) s += `<text class="ax" x="${x + w / 2}" y="${H - 6}" text-anchor="middle">${fmtD(r.m).replace(/\s/g, "")}</text>`; });
   s += `<line x1="${l}" x2="${W - 6}" y1="${y(C.cap)}" y2="${y(C.cap)}" stroke="var(--warn)" stroke-width="1.5" stroke-dasharray="6 4"/>`;
@@ -204,7 +219,7 @@ function renderTrener() { renderSem(); renderLadder(); renderT5(); renderSeason(
 function trenerContext() {
   const g = gate(), C = runCap(), p = S.season?.phases[phaseAt(TODAY)] || S.season?.phases[0], t = testNow(), L = [];
   L.push(`SEMAFOR DNES: ${GATE[g.c][0]} (${g.why.map(x => x[1]).join(", ")}${g.shin != null ? `, holeně ${g.shin}/10` : ", check-in chybí"}). ${GATE[g.c][1]}`);
-  L.push(`NEJDELŠÍ BĚH ZA 30 DNÍ: ${km1(C.best)} km, dnešní strop jednoho běhu ${km1(C.cap)} km.${ladderData().at10 ? ` 10 km v kuse podle plánu v týdnu do ${ladderData().at10}.` : ""}`);
+  L.push(`NEJDELŠÍ BĚH ZA 30 DNÍ: ${km1(C.best)} km, dnešní strop jednoho běhu ${km1(C.cap)} km.${ladderData().R.some(r => r.done >= 10) ? " 10 km v kuse už má." : ladderData().at10 ? ` 10 km v kuse podle plánu v týdnu do ${ladderData().at10}.` : ""}`);
   L.push(t ? `TEST 5 KM: ${mmss(t.sec)} (${t.date}).` : "TEST 5 KM: zatím nebyl, tempa jsou odhad.");
   if (S.plan?.log?.length) L.push(`PLÁN SE DNES SÁM UPRAVIL: ${S.plan.log.join(" ")}`);
   if (p) L.push(`SEZONA „${S.season.title}“: ${S.season.limit} Blok ${p.name} (${p.from} až ${p.to}): ${p.goal} Běh: ${p.run} Kolo: ${p.bike} Síla: ${p.gym} Jídlo: ${p.food} Dál, až: ${p.done}`);
