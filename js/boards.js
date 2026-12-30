@@ -2,8 +2,8 @@
 /* Obrazovky a panely: reaktor, Jarvis, hologram těla, motor, technika běhu, křivky, záznamník. Navazuje na engine.js. */
 
 const COL = { swim: "var(--swim)", bike: "var(--bike)", run: "var(--run)", strength: "var(--strength)", other: "var(--other)" };
-const VIEWS = ["dnes", "zavod", "plan", "vykon", "telo", "spanek", "zaznam", "data"];
-const ALIAS = { zatez: "vykon", profil: "vykon", regenerace: "telo", treninky: "zaznam" };
+const VIEWS = ["dnes", "plan", "vykon", "telo", "data"];
+const ALIAS = { zatez: "vykon", profil: "vykon", regenerace: "telo", treninky: "vykon", zavod: "vykon", zaznam: "vykon", spanek: "telo" }, SUB = { zavod: "vykon-zavod", zaznam: "vykon-treninky", treninky: "vykon-treninky", spanek: "telo-spanek", regenerace: "telo-regenerace" };
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const dec = (v, n) => Number(v).toFixed(n).replace(".", ",");
 const pol = (r, deg) => { const a = (deg - 90) * Math.PI / 180; return [r * Math.cos(a), r * Math.sin(a)]; };
@@ -24,9 +24,7 @@ function verdictOf(m) {
   const d = m.last, rd = d.ready ?? m.days[m.days.length - 2]?.ready, v = rd == null ? null : r0(rd), left = m.race?.left ?? 999, taper = m.race && left >= 0 && left <= m.race.R.taper;
   if (v == null) return { v, c: "muted", t: "Chybí ranní data", r: "Spáruj hodinky s telefonem, připravenost se dopočítá." };
   if (taper) return { v, c: "good", t: left ? "Ladění na závod" : "Den závodu", r: left ? `Zbývá ${left} dní. Krátké tréninky s úseky v závodním tempu, o polovinu menší objem, hodně spánku.` : "Snídaně 3 h před startem, rozcvička 15 min a drž plán tempa." };
-  if (v >= 75 && d.tsb > -25) return { v, c: "good", t: "Zelená pro klíčový trénink", r: "Tělo je odpočaté. Dnes je dobrý den na kvalitu." };
-  if (v >= 55) return { v, c: "warn", t: "Mírná zátěž", r: "Drž to aerobně, intervaly nech na jindy." };
-  return { v, c: "bad", t: "Den na regeneraci", r: "Volno, nebo 30–40 minut velmi lehce a mobilita." };
+  const g = gate(); return { v, c: g.c, t: { good: "Zelená, jedeš podle plánu", warn: "Oranžová, uber polovinu", bad: "Červená, dnes odpočívej", muted: "Rozhodni podle pocitu" }[g.c], r: GATE[g.c][1] };
 }
 function renderToday(m) {
   const X = verdictOf(m), V = vitals(m), days = m.days.slice(-42), top = Math.max(60, ...days.map(d => d.tss)), R = m.race;
@@ -47,7 +45,7 @@ function renderToday(m) {
   const h = new Date().getHours(), say = [h < 10 ? "Dobré ráno." : h < 18 ? "Dobrý den." : "Dobrý večer."];
   say.push(X.r);
   if (bad.length) say.push("Brzdí tě " + bad.map(x => ({ hrv: `HRV ${x.v}, ${x.s}`, rhr: `klidový tep ${x.v}, ${x.s}`, sleep: `spánek ${x.v} h`, tsb: `forma ${x.v}` })[x.k]).join(" a ") + ".");
-  if (done.length) say.push(`Hotovo máš ${done.map(a => a.name).join(", ")}.`); else if (it.length) say.push(`V plánu je ${it.map(i => `${i.title.replace(/ – /, ", ")} (${fmtDur(i.mins)})`).join(" a ")}${X.c === "bad" && it.some(i => i.key) ? ", klíčový trénink bych ale posunul" : ""}.`); else say.push("V plánu je dnes volno.");
+  if (done.length) say.push(`Hotovo máš ${done.map(a => a.name).join(", ")}.`); else if (it.length) say.push(`V plánu je ${it.map(i => `${i.title.replace(/ – /, ", ")} (${fmtDur(i.mins)})`).join(" a ")}.`); else say.push("V plánu je dnes volno.");
   if (ci?.shin >= 4) say.push(`Holeně hlásíš ${ci.shin} z 10, běh dnes vynech.`); else if (!ci && S.source !== "demo") say.push("Ještě mi chybí tvůj check-in.");
   $("#jsay").textContent = say.join(" ");
 }
@@ -77,7 +75,7 @@ function mark(v) {
   document.querySelectorAll(".bg i").forEach(e => e.classList.toggle("on", e === ph(i))); setTimeout(() => { ph(i + 1); ph(i - 1); }, 400);
   openIf(v);
 }
-const openIf = v => { if (v === "zaznam") openRec(S.recId); }, bgMode = () => S.profile.bg === "krajina" ? "krajina" : "cil";
+const openIf = v => { if (v === "vykon") openRec(S.recId); }, bgMode = () => S.profile.bg === "krajina" ? "krajina" : "cil";
 function setBg() { document.body.classList.toggle("cil", bgMode() === "cil"); $("#p_bg").value = bgMode(); }
 function go(v, smooth) {
   const m = $("#dash"), W = m.clientWidth, t = VIEWS.indexOf(v), now = Math.round(m.scrollLeft / W); if (!W) return;
@@ -95,15 +93,26 @@ function initCarousel() {
   addEventListener("keydown", e => { if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey || document.body.classList.contains("solo")) return; if (e.key === "ArrowRight") { e.preventDefault(); by(1); } if (e.key === "ArrowLeft") { e.preventDefault(); by(-1); } });
 }
 function route() {
-  let h = location.hash.slice(1); h = ALIAS[h] || h; const j = h === "kouc" || h === "trener", was = document.body.classList.contains("solo");
+  let h = location.hash.slice(1); const sub = SUB[h]; h = ALIAS[h] || h; const j = h === "kouc" || h === "trener", was = document.body.classList.contains("solo");
   document.body.classList.toggle("solo", j); if (j) { openJarvis(); $("#ciJ").append($("#checkin")); } else $("#ciD").append($("#checkin"));
   const v = VIEWS.includes(h) ? h : "dnes", first = !cur;
   if (j) { mark(v); maybeBrief(); return; }
   if (was) { closeJarvis(); redraw(); }
   if (innerWidth <= 760) closeJarvis();
-  go(v, !first && !was);
+  go(v, !first && !was); if (sub) { history.replaceState(null, "", "#" + v); setTimeout(() => jump(sub, true), 60); }
 }
 function redraw() { if (!S.m) return; drawPMC(); drawWeekly(); drawRadar(); drawHRV(); drawRHR(); drawSleep(); drawEfficiency(); renderPlanBoard(); renderRoad(); renderWeight(); renderSleep(); renderBoards(); decorateTips(); }
+
+/* ---------------- Navigace uvnitř obrazovky ---------------- */
+function jump(id, now) { const h = document.getElementById(id), g = h?.closest(".grid"); if (!g) return; g.scrollTo({ top: h.offsetTop - g.querySelector(".jump").offsetHeight - 58, behavior: now || calm.matches ? "instant" : "smooth" }); }
+function initJump() {
+  document.querySelectorAll(".jump").forEach(n => {
+    const g = n.closest(".grid"), B = [...n.children], H = B.map(b => document.getElementById(b.dataset.to)); let raf = 0;
+    const spy = () => { raf = 0; const y = g.scrollTop + 150, end = g.scrollTop + g.clientHeight >= g.scrollHeight - 4; let k = 0; H.forEach((h, i) => { if (h.offsetTop <= y) k = i; }); if (end && g.scrollTop > 0) k = H.length - 1; B.forEach((b, i) => { const on = i === k; if (on !== (b.getAttribute("aria-current") === "true")) { b.setAttribute("aria-current", on); if (on) n.scrollTo({ left: b.offsetLeft - n.clientWidth / 2 + b.offsetWidth / 2, behavior: "smooth" }); } }); };
+    n.onclick = e => { const b = e.target.closest("button"); if (b) jump(b.dataset.to); }; g.addEventListener("scroll", () => { raf ||= requestAnimationFrame(spy); }, { passive: true }); spy();
+  });
+  document.querySelectorAll("details.more").forEach(d => d.addEventListener("toggle", () => { if (d.open) redraw(); }));
+}
 
 /* ---------------- Hologram těla ---------------- */
 let holoMode = "muscle";
@@ -125,7 +134,7 @@ function renderHolo() {
   s += `<path d="M110 92v148M83 128c14 10 40 10 54 0M86 168c14 8 34 8 48 0M84 204c16 8 36 8 52 0" fill="none" stroke="var(--ink)" stroke-opacity=".22"/>`;
   el.innerHTML = `<svg viewBox="0 0 220 476" role="img" aria-label="Schéma těla podle poslední analýzy">${s}</svg>`;
   const row = (k, n) => { const d = pv && pv !== B ? kg(k) - (mus ? pv.seg.muscle[k] : pv.seg.fat[k]) : 0; return `<li><i style="background:${fill(k)}"></i><span>${n}</span><b>${cz(kg(k))} kg</b><em>${r0(pc(k))} % normy${Math.abs(d) >= .05 ? `, <u class="${(d > 0) === mus ? "up" : "down"}">${d > 0 ? "+" : "−"}${cz(Math.abs(d))}</u>` : ""}</em></li>`; };
-  $("#holoList").innerHTML = (sg ? row("la", "Levá paže") + row("ra", "Pravá paže") + row("tr", "Trup") + row("ll", "Levá noha") + row("rl", "Pravá noha") : `<li>Pošli screenshot z chytré váhy a segmenty se rozsvítí.</li>`) + `<li><i style="background:${shin}"></i><span>Holeně a lýtka</span><b>${sh ? sh.shin + "/10" : "–"}</b><em>${sh ? "check-in " + fmtD(sh.date) : "vyplň check-in"}</em></li>`;
+  $("#holoList").innerHTML = (sg ? row("la", "Levá paže") + row("ra", "Pravá paže") + row("tr", "Trup") + row("ll", "Levá noha") + row("rl", "Pravá noha") : `<li style="display:block">Pošli screenshot z chytré váhy a segmenty se rozsvítí.</li>`) + `<li><i style="background:${shin}"></i><span>Holeně a lýtka</span><b>${sh ? sh.shin + "/10" : "–"}</b><em>${sh ? "check-in " + fmtD(sh.date) : "vyplň check-in"}</em></li>`;
   $("#holoSeg").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.h === holoMode));
 }
 function renderShin() {
@@ -222,7 +231,7 @@ const pct = (a, b) => b ? r0(a / b * 100) : 0;
 const planHours = p => ({ plan: p.days.reduce((a, d) => a + d.items.reduce((x, i) => x + (i.sport === "other" ? 0 : i.mins || 0), 0), 0) / 60, done: S.acts.filter(a => a.date >= p.mon && a.date <= addDays(p.mon, 6)).reduce((a, x) => a + x.dur, 0) / 60 });
 const nextItem = p => { for (const d of p.days) { if (d.date < TODAY || (d.date === TODAY && actsOn(TODAY).length)) continue; const it = d.items.find(i => i.sport !== "other"); if (it) return { d: d.date, it }; } return null; };
 function renderSay() {
-  const m = S.m, d = m.last, set = (v, a, b, p) => { $("#h_" + v).innerHTML = `${esc(a)} <span>${esc(b)}</span>`; if (p != null) $("#p_" + v).textContent = p; };
+  const m = S.m, d = m.last, set = (v, a, b, p) => { if (!$("#h_" + v)) return; $("#h_" + v).innerHTML = `${esc(a)} <span>${esc(b)}</span>`; if (p != null) $("#p_" + v).textContent = p; };
   const X = racePotential(), R = m.race, goal = X.ok ? X.pot.reduce((a, q) => a + mean(q), 0) + X.trans[1] : null;
   set("zavod", R && R.left >= 0 ? `${R.left} dní do závodu.` : "Vyber si závod.", goal ? `Cíl je ${fmtT(goal)}.` : "Datum zadáš v nastavení.");
   const P = currentPlan(), H = planHours(P), N = nextItem(P);
@@ -272,27 +281,28 @@ function renderBlok() {
 }
 function renderPlanBoard() {
   renderBlok();
-  const P = currentPlan(), H = planHours(P), N = nextItem(P), f = TODAY.slice(0, 8) + "01", start = addDays(f, -dowMon(f)), mo = TODAY.slice(0, 7), t = parseISO(TODAY).toLocaleDateString("cs-CZ", { month: "long", year: "numeric" });
-  $("#calT").textContent = t[0].toUpperCase() + t.slice(1); let s = DOW.map(d => `<span>${d}</span>`).join("");
-  for (let i = 0; i < 42; i++) { const d = addDays(start, i); if (i % 7 === 0 && i && d.slice(0, 7) > mo) break; const out = d.slice(0, 7) !== mo, ac = actsOn(d), pl = d >= TODAY && !ac.length ? ((d > addDays(P.mon, 6) && S.planMode === "ai" ? blokWeek(addDays(d, -dowMon(d))) : P)?.days.find(q => q.date === d)?.items || []).filter(q => q.sport !== "other") : [];
-    s += `<div class="cd${out ? " out" : ""}${d === TODAY ? " now" : ""}">${+d.slice(8)}${ac.slice(0, 3).map(a => `<i style="background:${COL[a.sport]}" title="${esc(a.name)}">${SPORTS[a.sport]} ${r0(a.dur)} min</i>`).join("")}${pl.slice(0, 2).map(q => `<i class="pl" style="border-color:${COL[q.sport]}" title="${esc(q.title)}">${SPORTS[q.sport]} ${q.mins} min</i>`).join("")}</div>`; }
-  $("#cal").innerHTML = s; const pc = pct(H.done, H.plan);
-  $("#adh").innerHTML = !H.plan ? `<h2>Tento týden</h2><p style="margin:10px 0 6px"><span class="big">${cz(H.done)}</span><span class="bigu">h, bez povinného tréninku</span></p>` : `<h2>Tento týden</h2><p style="margin:10px 0 6px"><span class="big">${pc}</span><span class="bigu">% plánu</span></p><div class="hb"><span>Hotovo</span><div><i style="width:${clamp(pc, 0, 100)}%;background:var(--ice)"></i></div><b>${cz(H.done)} h</b></div><div class="hb"><span>Plán</span><div><i style="width:100%;background:var(--other)"></i></div><b>${cz(H.plan)} h</b></div>`;
-  $("#nxt").innerHTML = N ? `<h2>Další trénink</h2><p style="margin:10px 0 6px"><span class="big">${N.it.mins}</span><span class="bigu">min, ${N.d === TODAY ? "dnes" : fmtDL(N.d)}</span></p><p style="margin:0 0 6px">${esc(N.it.title)}</p>${N.it.steps?.length ? `<ol class="stp">${N.it.steps.map(q => `<li>${esc(q)}</li>`).join("")}</ol>` : ""}` : `<h2>Další trénink</h2><p class="note">Tento týden už nic povinného nezbývá.</p>`;
-  const X = roadModel(); if (!X) { $("#wks").innerHTML = `<p class="note">Nastav datum závodu a uvidíš všechny týdny.</p>`; return; }
-  const W = [], C = { base: "--swim", build: "--bike", peak: "--run", taper: "--tsb" }; for (let d = P.mon, n = 0; d <= X.race && n < 60; d = addDays(d, 7), n++) { const mid = addDays(d, 3), ph = phaseOf(mid > X.race ? X.race : mid), v = X.plan(d < X.a ? X.a : d) ?? X.now; W.push({ d, ph, tss: ph === "taper" ? v * 7 * .55 : (v + 6 * Math.max(0, X.rate)) * 7 }); }
-  const top = Math.max(...W.map(w => w.tss)); $("#wks").innerHTML = W.map((w, i) => `<div class="wk${i ? "" : " now"}" title="Týden od ${fmtD(w.d)}: ${r0(w.tss)} TSS"><i style="height:${r0(18 + w.tss / top * 82)}px;background:var(${C[w.ph]})"></i><b>${r0(w.tss)}</b>${i % 2 ? "&nbsp;" : fmtD(w.d).replace(/\s/g, "")}</div>`).join("");
+  const P = currentPlan(), start = addDays(TODAY, -dowMon(TODAY) - 14);
+  $("#calT").textContent = "Dva týdny zpátky, čtyři dopředu"; let s = DOW.map(d => `<span>${d}</span>`).join("");
+  for (let i = 0; i < 42; i++) { const d = addDays(start, i); const ac = actsOn(d), pl = d >= TODAY && !ac.length ? ((d > addDays(P.mon, 6) ? weekFor(addDays(d, -dowMon(d))) : P)?.days.find(q => q.date === d)?.items || []).filter(q => q.sport !== "other") : [];
+    s += `<div class="cd${d === TODAY ? " now" : ""}">${i && +d.slice(8) > 1 ? +d.slice(8) : fmtD(d)}${ac.slice(0, 3).map(a => `<i style="background:${COL[a.sport]}" title="${esc(a.name)}">${SPORTS[a.sport]} ${r0(a.dur)} min</i>`).join("")}${pl.slice(0, 2).map(q => `<i class="pl" style="border-color:${COL[q.sport]}" title="${esc(q.title)}">${SPORTS[q.sport]} ${q.mins} min</i>`).join("")}</div>`; }
+  $("#cal").innerHTML = s;
 }
 
 function renderBoards() {
   if (cur && document.body.classList.contains("cil") !== (bgMode() === "cil")) { const v = cur; cur = ""; mark(v); }
-  renderSay(); renderMuscles(); renderDonut(); renderPlanBoard(); renderHolo(); renderShin(); renderMotor(); renderDyn(); renderCurves(); renderSplits(); renderSpo2();
+  renderTrener(); renderSay(); renderMuscles(); renderDonut(); renderPlanBoard(); renderHolo(); renderShin(); renderMotor(); renderDyn(); renderCurves(); renderSplits(); renderSpo2();
   const last = [...S.acts.map(a => a.date), ...S.well.map(w => w.date)].filter(d => d <= TODAY).sort().pop(); $("#todayDate").textContent = fmtDL(TODAY); $("#lastData").textContent = last ? (last === TODAY ? "data z dneška" : "data do " + fmtD(last)) : "";
   if (S.source === "user") document.body.classList.remove("boot");
-  if (S.db && S.source === "user" && !S.recReady) { S.recReady = true; if (cur === "zaznam") openRec(S.recId); }
+  if (S.db && S.source === "user" && !S.recReady) { S.recReady = true; if (cur === "vykon") openRec(S.recId); }
   const n = S.m.insights.length; $("#insMore").hidden = n <= 3; $("#insMore").textContent = $("#insights").classList.contains("all") ? "Jen nejdůležitější" : `Ukázat všech ${n}`;
 }
 Object.assign(GLOSS, {
+  gate: { t: "Ranní semafor", d: "Počítá signály, které jsou proti tvému normálu mimo: HRV, klidový tep, spánek pod 6 hodin a energii 1–2. Jeden je oranžová, dva a víc červená. První dobrý den po červené je ještě oranžový.", dir: "mid", dirText: "Holeně se řeší zvlášť: 3/10 bez rychlosti, 4/10 a víc bez běhu." },
+  ladder: { t: "Nejdelší běh týdne", d: "Jak dlouhý byl nejdelší běh v každém týdnu a kam roste podle plánu. Strop je nejdelší běh za posledních 30 dní plus 10 %.", dir: "up", dirText: "Roste pomalu a bez skoků." },
+  t5: { t: "Test 5 km", d: "Jednou za blok na čas, v odlehčeném týdnu. Z výsledku se přepočítají tempa všech dalších intervalů a prahu.", dir: "down" },
+  sezona: { t: "Sezona", d: "Šest kroků k závodu. Každý má jeden hlavní cíl a podmínku, po které jdeš dál. Týdny se skládají podle aktuálního kroku a podle toho, co jsi opravdu odtrénoval.", dir: "mid" },
+  score: { t: "Co tě posune", d: "Čísla, která teď nejvíc rozhodují o výsledku na závodě, proti cíli aktuálního bloku.", dir: "up" },
+  fuel: { t: "Kdy a co jíst", d: "Množství počítám na cílovou hmotnost a podle dnešního tréninku. Příklady jsou orientační.", dir: "mid" },
   dyn_cad: { t: "Kadence", d: "Počet kroků za minutu, oběma nohama. Kratší a častější krok zmenšuje náraz při dopadu.", dir: "up", dirText: "Mírně vyšší je pro holeně lepší. Zvyšuj po 5 %." },
   dyn_gct: { t: "Kontakt se zemí", d: "Jak dlouho je noha při každém kroku na zemi. Klesá s rychlostí a pružností.", dir: "down", r: "Rekreační běžci zhruba 250–320 ms." },
   dyn_vr: { t: "Vertikální poměr", d: "Výška odskoku proti délce kroku. Ukazuje, kolik energie ztrácíš pohybem nahoru.", dir: "down", r: "Pod 8 % velmi dobré, 8–10 % běžné." },
@@ -307,7 +317,7 @@ Object.assign(GLOSS, {
 /* ---------------- Start ---------------- */
 async function initBoards() {
   addEventListener("hashchange", route);
-  let t, w0 = innerWidth; addEventListener("resize", () => { if (innerWidth === w0) return; w0 = innerWidth; clearTimeout(t); t = setTimeout(() => { go(cur, false); redraw(); if (cur === "zaznam") openRec(S.recId); }, 150); });
+  let t, w0 = innerWidth; addEventListener("resize", () => { if (innerWidth === w0) return; w0 = innerWidth; clearTimeout(t); t = setTimeout(() => { go(cur, false); redraw(); if (cur === "vykon") openRec(S.recId); }, 150); });
   $("#jarvisBtn").onclick = () => document.body.classList.contains("jarvis") ? closeJarvis() : openJarvis(); $("#jClose").onclick = closeJarvis;
   addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("jarvis") && !document.body.classList.contains("solo")) closeJarvis(); });
   $("#jAsk").onclick = () => { openJarvis(); $("#q").focus(); }; $("#jSpeak").onclick = e => speak($("#verdict").textContent + " " + $("#jsay").textContent, e.target);
@@ -318,7 +328,7 @@ async function initBoards() {
   $("#noDef").onclick = () => { S.profile = { ...S.profile, noDeficit: S.profile.noDeficit === TODAY ? "" : TODAY }; render(); saveProfile(); };
   $("#blokW").onclick = e => { const b = e.target.closest("button"); if (b) { blokI = +b.dataset.i; renderBlok(); $(`#blokW [data-i="${blokI}"]`).focus(); } };
   $("#p_bg").onchange = e => { S.profile = { ...S.profile, bg: e.target.value }; const v = cur; cur = ""; mark(v); saveProfile(); };
-  initCarousel(); route();
+  initTrener(); initJump(); initCarousel(); route();
   if (!window.claude?.use) return;
   if (S.source === "demo") { document.body.classList.add("boot"); setTimeout(() => document.body.classList.remove("boot"), 10000); }
   window.claude.use("db").then(db => db?.doc("perf/curves").onSnapshot(s => { S.curves = s.exists ? s.data() : null; if (S.m) renderCurves(); }, () => {})).catch(() => {});

@@ -3,18 +3,20 @@
 <head>
 <meta charset="utf-8">
 <title>Triatlon Kokpit</title>
-<meta name="claude:search" content="Osobní triatlonový kokpit: osm obrazovek, mezi kterými se přejíždí do strany jako v karuselu. Ukazuje připravenost dne, trénink, cestu k závodu, výkon, tělo, spánek a záznamy tréninků z hodinek. Uživatel zapisuje úsilí, spánek a bolest a ptá se asistenta Jarvise. Tmavé skleněné panely nad fotkou cílové brány a pásky Ironmana. Trénink, dashboard, trenér.">
+<meta name="claude:search" content="Osobní triatlonový kokpit: čtyři obrazovky, mezi kterými se přejíždí do strany, a v každé se sjíždí dolů po částech. Plán se sám upravuje podle odtrénovaného a podle rána. Ukazuje připravenost dne, trénink, cestu k závodu, výkon, tělo, spánek a záznamy tréninků z hodinek. Uživatel zapisuje úsilí, spánek a bolest a ptá se asistenta Jarvise. Tmavé skleněné panely nad fotkou cílové brány a pásky Ironmana. Trénink, dashboard, trenér.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&display=swap">
 <link rel="stylesheet" href="css/glass.css">
 </head>
 <body>
-<div class="bg" aria-hidden="true"><i id="cil"></i><i id="pas"></i><i data-b="dnes"></i><i data-b="zavod"></i><i data-b="plan"></i><i data-b="vykon"></i><i data-b="telo"></i><i data-b="spanek"></i><i data-b="zaznam"></i><i data-b="data"></i></div>
+<div class="bg" aria-hidden="true"><i id="cil"></i><i id="pas"></i><i data-b="dnes"></i><i data-b="plan"></i><i data-b="vykon"></i><i data-b="telo"></i><i data-b="data"></i></div>
 <header class="hud"><b class="mark">Triatlon Kokpit</b><span id="todayDate"></span><span id="lastData"></span><span class="who" id="who"></span><span id="srcChip"><span id="srcText"></span></span><a class="gear" href="#data" aria-label="Nastavení"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9M13 4v6M8 14v6"/></svg></a></header>
 <main id="dash">
   <div class="grid" data-view="dnes" data-v="dnes">
     <header class="say"><h1 id="verdict"></h1><p id="jsay"></p><div class="row"><button class="btn primary" id="jAsk" type="button">Zeptat se Jarvise</button><button class="btn vo" id="jSpeak" type="button">Přečíst nahlas</button></div></header>
     <div class="banner" id="demoBanner"><span><b>Ukázková data.</b> Jakmile se načtou tvoje tréninky z hodinek, vše se přepočítá.</span><a class="btn" href="#data">Nahrát data</a></div>
+    <nav class="jump" aria-label="Části obrazovky"><button type="button" data-to="dnes-trenink">Trénink</button><button type="button" data-to="dnes-jidlo">Jídlo</button><button type="button" data-to="dnes-pozor">Pozor</button></nav>
+    <h2 class="sech" id="dnes-trenink">Trénink</h2>
     <section class="card c5 hero">
       <div class="core" id="core"></div>
       <div class="hv"><div class="vit" id="vit0"></div><div class="vit" id="vit1"></div><div class="vit" id="vit2"></div><div class="vit" id="vit3"></div></div>
@@ -22,11 +24,12 @@
     <div class="c7 stack">
     <section class="card">
       <div class="card-head"><div><h2 data-tip="todayWo">Dnešní trénink</h2><div class="sub" id="woSub">Podle plánu na týden, upravený podle tvé připravenosti</div></div><button class="btn" id="woAsk" type="button">Upravit s Jarvisem</button></div>
+      <div id="sem"></div>
       <div id="todayWo"></div>
     </section>
     <section class="card"><div id="ciD"><div id="checkin"></div></div></section>
     </div>
-    <div class="kpis" id="kpis"></div>
+    <h2 class="sech" id="dnes-jidlo">Jídlo</h2>
     <section class="card c6">
       <div class="card-head"><div><h2 data-tip="nutri">Výživa dnes</h2><div class="sub" id="nutriSub"></div></div>
         <label class="note" for="cutRate" style="display:flex;flex-direction:column;gap:3px"><span data-tip="cut">Tempo hubnutí</span><select id="cutRate" class="rpe" style="min-width:0"><option value="0">Neudržuju deficit</option><option value="0.3">Pozvolné 0,3 kg/týden</option><option value="0.5">Střední 0,5 kg/týden</option><option value="0.8">Rychlé 0,8 kg/týden</option><option value="1">Maximum 1 kg/týden</option></select></label></div>
@@ -34,12 +37,76 @@
       <div class="nutri" id="nutri"></div>
     </section>
     <section class="card c6">
+      <div class="card-head"><div><h2 data-tip="fuel">Kdy a co jíst</h2><div class="sub" id="fuelS"></div></div></div>
+      <ol class="fuelt" id="fuel"></ol>
+    </section>
+    <h2 class="sech" id="dnes-pozor">Na co si dát pozor</h2>
+    <section class="card c12">
       <div class="card-head"><div><h2>Co si zaslouží pozornost</h2><div class="sub">Seřazeno podle důležitosti</div></div><button class="btn" id="insMore" type="button"></button></div>
       <div class="insights" id="insights"></div>
     </section>
   </div>
-  <div class="grid" data-view="zavod" data-v="zavod">
-    <header class="say"><h1 id="h_zavod"></h1><p id="potRace"></p></header>
+  <div class="grid" data-view="plan" data-v="plan">
+    <header class="say"><h1 id="h_plan"></h1><p id="planRange"></p></header>
+    <nav class="jump" aria-label="Části obrazovky"><button type="button" data-to="plan-tyden">Týden</button><button type="button" data-to="plan-beh">Délka běhu</button><button type="button" data-to="plan-blok">Blok</button><button type="button" data-to="plan-sezona">Sezona</button><button type="button" data-to="plan-kalendar">Kalendář</button><button type="button" data-to="plan-proc">Proč</button></nav>
+    <h2 class="sech" id="plan-tyden">Týden</h2>
+    <section class="card c12 plan-card">
+      <div class="card-head">
+        <div><h2 id="planTitle" data-tip="plan">Tento týden</h2><div class="sub" id="planSub"></div></div>
+        <div class="row">
+          
+          <button class="btn" id="aiPlanBtn" type="button">Přeplánovat s Jarvisem</button>
+        </div>
+      </div>
+      <div class="plan-sum" id="planSum"></div>
+      <p class="note" id="planNote" hidden></p>
+      <ul class="adj" id="planAdj" hidden></ul>
+      <div class="week" id="week"></div>
+      <div class="status" id="planStatus"></div>
+    </section>
+    <h2 class="sech" id="plan-beh">Délka běhu a tempa</h2>
+    <section class="card c7">
+      <div class="card-head"><div><h2 data-tip="ladder">Nejdelší běh týdne</h2><div class="sub" id="ladS"></div></div></div>
+      <div class="chart" id="ladder"></div>
+    </section>
+    <section class="card c5">
+      <div class="card-head"><div><h2 data-tip="t5">Test 5 km</h2><div class="sub" id="t5S"></div></div></div>
+      <form class="t5" id="t5F"><label for="t5D">Datum<input id="t5D" type="date" required></label><label for="t5T">Čas (mm:ss)<input id="t5T" inputmode="numeric" placeholder="34:30" required></label><button class="btn primary" type="submit">Uložit test</button></form>
+      <div id="t5P"></div><div class="status" id="t5St" role="status"></div>
+    </section>
+    <h2 class="sech" id="plan-blok">Blok</h2>
+    <section class="card c12 plan-card" id="blokCard" hidden>
+      <div class="card-head"><div><h2 id="blokT"></h2><div class="sub" id="blokS"></div></div></div>
+      <div class="blokw" id="blokW"></div>
+      <p id="blokN"></p>
+      <div class="week" id="blokD"></div>
+    </section>
+    <h2 class="sech" id="plan-sezona">Sezona</h2>
+    <section class="card c12" id="sezCard" hidden>
+      <div class="card-head"><div><h2 data-tip="sezona" id="sezT"></h2><div class="sub" id="sezS"></div></div></div>
+      <div class="sezb" id="sezB"></div>
+      <div id="sezD"></div>
+    </section>
+    <h2 class="sech" id="plan-kalendar">Kalendář</h2>
+    <section class="card c12">
+      <div class="card-head"><div><h2 id="calT"></h2><div class="sub">Plné je hotovo, čárkované v plánu</div></div></div>
+      <div class="cal" id="cal"></div>
+    </section>
+    <h2 class="sech" id="plan-proc">Proč</h2>
+    <section class="card c12">
+      <div class="card-head"><div><h2>Proč trénuješ právě takhle</h2><div class="sub">Na čem to stojí a jak moc se tomu dá věřit</div></div></div>
+      <div class="why" id="why"></div>
+    </section>
+  </div>
+  <div class="grid" data-view="vykon" data-v="vykon">
+    <header class="say"><h1 id="h_vykon"></h1><p id="p_vykon"></p></header>
+    <nav class="jump" aria-label="Části obrazovky"><button type="button" data-to="vykon-posun">Cíle</button><button type="button" data-to="vykon-zavod">Závod</button><button type="button" data-to="vykon-beh">Běh</button><button type="button" data-to="vykon-kondice">Kondice</button><button type="button" data-to="vykon-treninky">Tréninky</button></nav>
+    <h2 class="sech" id="vykon-posun">Cíle bloku</h2>
+    <section class="card c12">
+      <div class="card-head"><div><h2 data-tip="score">Co tě posune</h2><div class="sub" id="scoS"></div></div></div>
+      <div class="sco" id="score"></div>
+    </section>
+    <h2 class="sech" id="vykon-zavod">Závod</h2>
     <section class="card c5" id="raceCard">
       <div class="race-top">
         <div><h2 id="raceName">Závod</h2><div class="sub" id="raceDate"></div></div>
@@ -54,13 +121,7 @@
       <div class="card-head"><div><h2 data-tip="potential">Tvůj závod v čase</h2><div class="sub">Kdybys jel dnes proti realistickému cíli</div></div></div>
       <div id="splits"></div>
     </section>
-    <section class="card c12">
-      <div class="card-head"><div><h2 data-tip="road">Cesta k závodu</h2><div class="sub" id="roadSub">Kondice (CTL) v čase: kde jsi, kam máš dojít a jak rychle</div></div><span id="roadPill"></span></div>
-      <div class="road-head" id="roadHead"></div>
-      <div class="chart" id="road"></div>
-      <div class="legend" style="margin-top:8px"><span data-tip="ctl"><i style="background:var(--ctl)"></i>Tvoje kondice</span><span data-tip="roadPlan"><i style="background:var(--good)"></i>Plán k cíli</span><span data-tip="roadProj"><i style="background:var(--muted)"></i>Když budeš trénovat jako teď</span><span><i style="background:var(--warn)"></i>Cílová úroveň</span></div>
-      <div class="miles" id="miles"></div>
-    </section>
+    <details class="more"><summary>Odhad závodu do detailu</summary><div class="ing">
     <section class="card c12">
       <div class="card-head"><div><h2 data-tip="potential">Co dokážeš na závodě</h2><div class="sub">Tvůj odhad, odhad z dat z Garminu a realistický cíl do dne závodu</div></div><button class="btn" id="potAsk" type="button">Rozebrat s Jarvisem</button></div>
       <form class="pot-in" id="potForm">
@@ -80,60 +141,23 @@
       <div class="gains" id="gains"></div>
       <p class="note" id="potNote"></p>
     </section>
-  </div>
-  <div class="grid" data-view="plan" data-v="plan">
-    <header class="say"><h1 id="h_plan"></h1><p id="planRange"></p></header>
-    <section class="card c8">
-      <div class="card-head"><div><h2 id="calT"></h2><div class="sub">Plné je hotovo, čárkované v plánu</div></div></div>
-      <div class="cal" id="cal"></div>
-    </section>
-    <div class="c4 stack"><section class="card" id="adh"></section><section class="card" id="nxt"></section></div>
-    <section class="card c12 plan-card" id="blokCard" hidden>
-      <div class="card-head"><div><h2 id="blokT"></h2><div class="sub" id="blokS"></div></div></div>
-      <div class="blokw" id="blokW"></div>
-      <p id="blokN"></p>
-      <div class="week" id="blokD"></div>
-    </section>
-    <section class="card c12">
-      <div class="card-head"><div><h2 data-tip="road">Týdny do závodu</h2><div class="sub">Výška je cílová zátěž týdne v TSS</div></div><div class="legend" style="margin:0"><span><i class="sq" style="background:var(--swim)"></i>Základ</span><span><i class="sq" style="background:var(--bike)"></i>Rozvoj</span><span><i class="sq" style="background:var(--run)"></i>Vrchol</span><span><i class="sq" style="background:var(--tsb)"></i>Ladění</span></div></div>
-      <div class="wks" id="wks"></div>
-    </section>
-    <section class="card c12 plan-card">
-      <div class="card-head">
-        <div><h2 id="planTitle" data-tip="plan">Tento týden</h2><div class="sub" id="planSub"></div></div>
-        <div class="row">
-          <div class="seg" id="planSeg"><button data-m="auto" type="button">Automatický</button><button data-m="ai" type="button">Od Jarvise</button></div>
-          <button class="btn primary" id="aiPlanBtn" type="button">Vytvořit plán s Jarvisem</button>
-        </div>
-      </div>
-      <div class="plan-sum" id="planSum"></div>
-      <p class="note" id="planNote" hidden></p>
-      <div class="week" id="week"></div>
-      <div class="status" id="planStatus"></div>
-    </section>
-  </div>
-  <div class="grid" data-view="vykon" data-v="vykon">
-    <header class="say"><h1 id="h_vykon"></h1><p id="p_vykon"></p></header>
-    <section class="card c8">
-      <div class="card-head">
-        <div><h2 data-tip="pmc">Kondice, únava, forma</h2><div class="sub">Performance Management Chart: CTL (42 dní), ATL (7 dní), TSB = forma. Šedé sloupce = denní TSS.</div></div>
-        <div class="seg" id="rangeSeg"><button data-r="42">6 týdnů</button><button data-r="90" class="on">3 měsíce</button><button data-r="180">6 měsíců</button></div>
-      </div>
-      <div class="chart" id="pmc"></div>
-      <div class="legend" style="margin-top:8px"><span data-tip="ctl"><i style="background:var(--ctl)"></i>Kondice CTL</span><span data-tip="atl"><i style="background:var(--atl)"></i>Únava ATL</span><span data-tip="tsb"><i style="background:var(--tsb)"></i>Forma TSB</span><span data-tip="tss"><i class="sq" style="background:var(--muted);opacity:.35"></i>TSS</span></div>
-    </section>
-    <section class="card c4">
-      <div class="card-head"><div><h2>Rozložení sportů</h2><div class="sub">Čas za posledních 90 dní</div></div></div>
-      <div class="donut" id="donut"></div>
+    </div></details>
+    <h2 class="sech" id="vykon-beh">Běh</h2>
+    <section class="card c6">
+      <div class="card-head"><div><h2 data-tip="hrc">Nejlepší časy v běhu</h2><div class="sub">Za poslední rok podle hodinek</div></div></div>
+      <div id="paces"></div>
     </section>
     <section class="card c6">
       <div class="card-head"><div><h2 data-tip="motor">Celkový motor</h2><div class="sub">Kolik kyslíku tělo zpracuje</div></div></div>
       <div id="motor"></div>
     </section>
-    <section class="card c6">
-      <div class="card-head"><div><h2 data-tip="hrc">Nejlepší časy v běhu</h2><div class="sub">Za poslední rok podle hodinek</div></div></div>
-      <div id="paces"></div>
+    <section class="card c12">
+      <div class="card-head"><div><h2 data-tip="ef">Aerobní efektivita běhu</h2><div class="sub">Metry uběhnuté na jeden úder srdce (rychlost ÷ tep). Roste, když se zlepšuje aerobní kondice.</div></div><span id="effPill"></span></div>
+      <div class="eff-head" id="effHead"></div>
+      <div class="chart" id="effRun"></div>
+      <p class="note" id="effBike"></p>
     </section>
+    <details class="more"><summary>Technika a tep</summary><div class="ing">
     <section class="card c12">
       <div class="card-head"><div><h2>Technika běhu</h2><div class="sub">Průměr za 42 dní proti prvním týdnům léta</div></div></div>
       <div class="dyn" id="dyn"></div><p class="note" id="dynTxt"></p>
@@ -141,6 +165,15 @@
     <section class="card c12">
       <div class="card-head"><div><h2 data-tip="hrc">Jaký tep udržíš</h2><div class="sub">Nejvyšší průměrný tep podle délky úseku</div></div></div>
       <div class="chart" id="hrc"></div><div class="legend"><span><i style="background:var(--ice)"></i>Za rok</span><span><i style="background:var(--run)"></i>Posledních 42 dní</span></div><p class="note" id="hrcTxt"></p>
+    </section>
+    </div></details>
+    <h2 class="sech" id="vykon-kondice">Kondice</h2>
+    <section class="card c12">
+      <div class="card-head"><div><h2 data-tip="road">Cesta k závodu</h2><div class="sub" id="roadSub">Kondice (CTL) v čase: kde jsi, kam máš dojít a jak rychle</div></div><span id="roadPill"></span></div>
+      <div class="road-head" id="roadHead"></div>
+      <div class="chart" id="road"></div>
+      <div class="legend" style="margin-top:8px"><span data-tip="ctl"><i style="background:var(--ctl)"></i>Tvoje kondice</span><span data-tip="roadPlan"><i style="background:var(--good)"></i>Plán k cíli</span><span data-tip="roadProj"><i style="background:var(--muted)"></i>Když budeš trénovat jako teď</span><span><i style="background:var(--warn)"></i>Cílová úroveň</span></div>
+      <div class="miles" id="miles"></div>
     </section>
     <section class="card c7">
       <div class="card-head"><div><h2 data-tip="weekly">Týdenní objem</h2><div class="sub">Hodiny podle disciplíny, posledních 12 týdnů. Čárkovaně cíl.</div></div></div>
@@ -153,11 +186,25 @@
       <div id="zSports"></div>
       <div class="polar" id="polar"></div>
     </section>
+    <details class="more"><summary>Všechna čísla</summary><div class="ing">
+    <div class="kpis" id="kpis"></div>
+    <section class="card c12">
+      <div class="card-head">
+        <div><h2 data-tip="pmc">Kondice, únava, forma</h2><div class="sub">Performance Management Chart: CTL (42 dní), ATL (7 dní), TSB = forma. Šedé sloupce = denní TSS.</div></div>
+        <div class="seg" id="rangeSeg"><button data-r="42">6 týdnů</button><button data-r="90" class="on">3 měsíce</button><button data-r="180">6 měsíců</button></div>
+      </div>
+      <div class="chart" id="pmc"></div>
+      <div class="legend" style="margin-top:8px"><span data-tip="ctl"><i style="background:var(--ctl)"></i>Kondice CTL</span><span data-tip="atl"><i style="background:var(--atl)"></i>Únava ATL</span><span data-tip="tsb"><i style="background:var(--tsb)"></i>Forma TSB</span><span data-tip="tss"><i class="sq" style="background:var(--muted);opacity:.35"></i>TSS</span></div>
+    </section>
+    <section class="card c5">
+      <div class="card-head"><div><h2>Rozložení sportů</h2><div class="sub">Čas za posledních 90 dní</div></div></div>
+      <div class="donut" id="donut"></div>
+    </section>
     <section class="card c7">
       <div class="card-head"><div><h2 data-tip="radar">Radar schopností</h2><div class="sub">Skóre 0–100: posledních 28 dní (plně) proti předchozím 28 dnům (čárkovaně)</div></div></div>
       <div class="radar-wrap"><div class="chart" id="radar"></div><div class="rlist" id="rlist"></div></div>
     </section>
-    <section class="card c5">
+    <section class="card c12">
       <div class="card-head"><div><h2 data-tip="heat">Pravidelnost</h2><div class="sub">Denní TSS, posledních 26 týdnů</div></div><span class="note" id="streak"></span></div>
       <div class="heat-scroll"><div class="heat" id="heat"></div></div>
       <div class="heat-legend">Méně <i style="background:var(--surface-2);border:1px solid var(--line)"></i><i class="h1" style="background:color-mix(in srgb,var(--accent) 25%,var(--surface))"></i><i style="background:color-mix(in srgb,var(--accent) 48%,var(--surface))"></i><i style="background:color-mix(in srgb,var(--accent) 72%,var(--surface))"></i><i style="background:var(--accent)"></i> Více</div>
@@ -172,50 +219,35 @@
       <div class="recs" id="recs"></div>
     </section>
     <section class="card c12">
-      <div class="card-head"><div><h2 data-tip="ef">Aerobní efektivita běhu</h2><div class="sub">Metry uběhnuté na jeden úder srdce (rychlost ÷ tep). Roste, když se zlepšuje aerobní kondice.</div></div><span id="effPill"></span></div>
-      <div class="eff-head" id="effHead"></div>
-      <div class="chart" id="effRun"></div>
-      <p class="note" id="effBike"></p>
-    </section>
-    <section class="card c12">
       <div class="card-head"><div><h2>Měsíční souhrn</h2><div class="sub">Objem, vzdálenosti a regenerace po měsících</div></div></div>
       <div class="tbl-scroll"><table id="monthly"></table></div>
+    </section>
+    </div></details>
+    <h2 class="sech" id="vykon-treninky">Tréninky</h2>
+    <section class="card c12" id="recCard">
+      <div class="card-head"><div><h2 id="recTitle">Záznam tréninku</h2><div class="sub" id="recSub"></div></div><div class="row"><button class="btn" id="recPrev" type="button">Starší</button><button class="btn" id="recNext" type="button">Novější</button><button class="btn primary" id="recPlay" type="button" hidden>Přehrát</button></div></div>
+      <div class="rstats" id="recStats"></div>
+      <div class="rec-g"><div class="chart" id="recChart"></div><div id="recRoute" hidden></div></div>
+    </section>
+    <section class="card c12"><div class="card-head"><div><h2>Všechny tréninky</h2><div class="sub">Klepni na název a otevře se záznam. Úsilí a watty přepočítají zátěž.</div></div></div>
+      <p class="note" id="actsHint" style="margin:0 0 10px"></p>
+      <div class="tbl-scroll"><table id="acts"></table></div>
+      <div class="status" id="actsStatus"></div>
+      <div class="row" style="margin-top:10px"><button class="btn" id="moreActs">Zobrazit další</button></div>
     </section>
   </div>
   <div class="grid" data-view="telo" data-v="telo">
     <header class="say"><h1 id="h_telo"></h1><p id="p_telo"></p></header>
-    <section class="card c6">
-      <div class="card-head"><div><h2 data-tip="muscles">Zatížení svalů</h2><div class="sub">Posledních 7 dní, odhad podle sportu</div></div></div>
-      <div class="mus" id="mus"></div>
-      <div class="legend mkey"><span><i class="dot" style="background:var(--m1)"></i>Lehce</span><span><i class="dot" style="background:var(--m2)"></i>Středně</span><span><i class="dot" style="background:var(--m3)"></i>Hodně</span><span><i class="dot" style="background:var(--m4)"></i>Nejvíc</span></div>
-      <p class="note" id="musTxt"></p>
-    </section>
-    <section class="card c6 holo">
-      <div id="holo"></div>
-      <div><div class="card-head"><div><h2>Diagnostika těla</h2><div class="sub" id="bodyDate"></div></div><div class="seg" id="holoSeg"><button type="button" data-h="muscle">Svaly</button><button type="button" data-h="fat">Tuk</button></div></div><ul id="holoList"></ul></div>
-    </section>
-    <section class="card c6">
-      <div class="card-head"><div><h2 data-tip="shinrun">Holeně a běh</h2><div class="sub">Bolest z check-inu a dny s během</div></div></div>
-      <div class="chart" id="shin"></div><div class="legend"><span><i class="sq" style="background:var(--warn)"></i>Bolest 0 až 10</span><span><i class="dot" style="background:var(--run)"></i>Běh</span></div><p class="note" id="shinTxt"></p>
-    </section>
-    <section class="card c6">
-      <div class="card-head"><div><h2 data-tip="spo2">Okysličení ve spánku</h2><div class="sub">Posledních 60 nocí</div></div></div>
-      <div class="chart" id="spo2"></div><p class="note" id="spo2Txt"></p>
-    </section>
-    <section class="card c7">
+    <nav class="jump" aria-label="Části obrazovky"><button type="button" data-to="telo-vaha">Váha</button><button type="button" data-to="telo-holene">Holeně</button><button type="button" data-to="telo-regenerace">Regenerace</button><button type="button" data-to="telo-spanek">Spánek</button></nav>
+    <h2 class="sech" id="telo-vaha">Váha</h2>
+    <section class="card c12">
       <div class="card-head"><div><h2 data-tip="wtrend">Vývoj hmotnosti</h2><div class="sub" id="wSub">Vážení, plán podle tempa hubnutí a cílové pásmo</div></div><span id="wPill"></span></div>
       <div class="road-head" id="wHead" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
       <div class="chart" id="wChart"></div>
       <div class="legend" style="margin-top:8px"><span><i style="background:var(--accent)"></i>Vážení</span><span><i style="background:var(--good)"></i>Plán</span><span><i style="background:var(--muted)"></i>Trend</span><span><i class="sq" style="background:color-mix(in srgb,var(--good) 30%,transparent)"></i>Cílové pásmo</span></div>
       <div class="insights" id="wIns" style="grid-template-columns:minmax(0,1fr);margin-top:12px"></div>
     </section>
-    <section class="card c5">
-      <div class="card-head"><div><h2 data-tip="vo2w">VO2max a hubnutí</h2><div class="sub">Odhad podle hmotnosti a tréninku</div></div></div>
-      <div class="road-head" id="vHead" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
-      <div class="chart" id="vChart"></div>
-      <div class="chart" id="vHist" style="margin-top:10px"></div>
-      <p class="note" id="vNote"></p>
-    </section>
+    <details class="more"><summary>Složení těla</summary><div class="ing">
     <section class="card c12">
       <div class="card-head"><div><h2 data-tip="body">Složení těla</h2><div class="sub">Z chytré váhy (InBody a podobné). Tuk, svaly, viscerální tuk a cílová hmotnost pro triatlon.</div></div><button class="btn" id="bodyAsk" type="button">Rozebrat s Jarvisem</button></div>
       <div id="bodyCard"></div>
@@ -236,6 +268,32 @@
       </details>
       <div class="status" id="bodyStatus"></div>
     </section>
+    <section class="card c12">
+      <div class="card-head"><div><h2 data-tip="vo2w">VO2max a hubnutí</h2><div class="sub">Odhad podle hmotnosti a tréninku</div></div></div>
+      <div class="road-head" id="vHead" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+      <div class="chart" id="vChart"></div>
+      <div class="chart" id="vHist" style="margin-top:10px"></div>
+      <p class="note" id="vNote"></p>
+    </section>
+    </div></details>
+    <h2 class="sech" id="telo-holene">Holeně</h2>
+    <section class="card c7">
+      <div class="card-head"><div><h2 data-tip="shinrun">Holeně a běh</h2><div class="sub">Bolest z check-inu a dny s během</div></div></div>
+      <div class="chart" id="shin"></div><div class="legend"><span><i class="sq" style="background:var(--warn)"></i>Bolest 0 až 10</span><span><i class="dot" style="background:var(--run)"></i>Běh</span></div><p class="note" id="shinTxt"></p>
+    </section>
+    <section class="card c5 holo">
+      <div id="holo"></div>
+      <div><div class="card-head"><div><h2>Diagnostika těla</h2><div class="sub" id="bodyDate"></div></div><div class="seg" id="holoSeg"><button type="button" data-h="muscle">Svaly</button><button type="button" data-h="fat">Tuk</button></div></div><ul id="holoList"></ul></div>
+    </section>
+    <details class="more"><summary>Zatížení svalů</summary><div class="ing">
+    <section class="card c12">
+      <div class="card-head"><div><h2 data-tip="muscles">Zatížení svalů</h2><div class="sub">Posledních 7 dní, odhad podle sportu</div></div></div>
+      <div class="mus" id="mus"></div>
+      <div class="legend mkey"><span><i class="dot" style="background:var(--m1)"></i>Lehce</span><span><i class="dot" style="background:var(--m2)"></i>Středně</span><span><i class="dot" style="background:var(--m3)"></i>Hodně</span><span><i class="dot" style="background:var(--m4)"></i>Nejvíc</span></div>
+      <p class="note" id="musTxt"></p>
+    </section>
+    </div></details>
+    <h2 class="sech" id="telo-regenerace">Regenerace</h2>
     <section class="card c7">
       <div class="card-head"><div><h2 data-tip="hrvChart">Variabilita srdečního tepu</h2><div class="sub">HRV ráno (body), 7denní průměr (čára), tvé normální pásmo z 60 dní (podbarvení)</div></div><span id="hrvPill"></span></div>
       <div class="chart" id="hrv"></div>
@@ -249,9 +307,8 @@
       <div class="card-head"><div><h2 data-tip="factors">Co ovlivňuje tvou regeneraci</h2><div class="sub">Ranní HRV a klidový tep podle spánku a předchozího dne, z tvých vlastních dat</div></div></div>
       <div class="cmp" id="factorsCmp"></div>
     </section>
-  </div>
-  <div class="grid" data-view="spanek" data-v="spanek">
-    <header class="say"><h1 id="h_spanek"></h1><p id="slRange"></p></header>
+    <h2 class="sech" id="telo-spanek">Spánek</h2>
+    <p class="note c12s" id="slRange"></p>
     <section class="card c12">
       <div class="card-head"><div><h2 data-tip="sleepA">Analýza spánku</h2><div class="sub">Posledních 30 nocí z hodinek</div></div><span id="slPill"></span></div>
       <div class="road-head" id="slHead"></div>
@@ -262,6 +319,7 @@
         <div><h3 class="bh">Co ti pomáhá a co škodí</h3><div id="slHabits"></div></div>
       </div>
     </section>
+    <details class="more"><summary>Deník a rutina</summary><div class="ing">
     <section class="card c6">
       <div class="card-head"><div><h2 data-tip="sleepLog">Spánkový deník</h2><div class="sub">Zapiš noc: kdy jsi šel spát, kdy vstal a co bylo večer</div></div></div>
       <form id="slForm" class="slform">
@@ -291,20 +349,13 @@
       <h3 class="bh" style="margin-top:14px">Co vylepšit</h3>
       <div class="insights" id="slTips" style="grid-template-columns:minmax(0,1fr)"></div>
     </section>
-  </div>
-  <div class="grid" data-view="zaznam" data-v="zaznam">
-    <header class="say"><h1 id="h_zaznam"></h1><p id="p_zaznam"></p></header>
-    <section class="card c12" id="recCard">
-      <div class="card-head"><div><h2 id="recTitle">Záznam tréninku</h2><div class="sub" id="recSub"></div></div><div class="row"><button class="btn" id="recPrev" type="button">Starší</button><button class="btn" id="recNext" type="button">Novější</button><button class="btn primary" id="recPlay" type="button" hidden>Přehrát</button></div></div>
-      <div class="rstats" id="recStats"></div>
-      <div class="rec-g"><div class="chart" id="recChart"></div><div id="recRoute" hidden></div></div>
+    </div></details>
+    <details class="more"><summary>Okysličení ve spánku</summary><div class="ing">
+    <section class="card c12">
+      <div class="card-head"><div><h2 data-tip="spo2">Okysličení ve spánku</h2><div class="sub">Posledních 60 nocí</div></div></div>
+      <div class="chart" id="spo2"></div><p class="note" id="spo2Txt"></p>
     </section>
-    <section class="card c12"><div class="card-head"><div><h2>Všechny tréninky</h2><div class="sub">Klepni na název a otevře se záznam. Úsilí a watty přepočítají zátěž.</div></div></div>
-      <p class="note" id="actsHint" style="margin:0 0 10px"></p>
-      <div class="tbl-scroll"><table id="acts"></table></div>
-      <div class="status" id="actsStatus"></div>
-      <div class="row" style="margin-top:10px"><button class="btn" id="moreActs">Zobrazit další</button></div>
-    </section>
+    </div></details>
   </div>
   <div class="grid" data-view="data" data-v="data">
     <header class="say"><h1 id="h_data"></h1><p id="p_data"></p></header>
@@ -348,7 +399,7 @@
   </div>
 </main>
 <button class="step" id="prevV" type="button" aria-label="Předchozí obrazovka"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button class="step" id="nextV" type="button" aria-label="Další obrazovka"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
-<nav class="dock" aria-label="Obrazovky"><a href="#dnes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l7-7"/></svg><span>Dnes</span></a><a href="#zavod"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4m0 1h13l-3 4 3 4H5"/></svg><span>Závod</span></a><a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4m8-4v4M8 14h3m2 0h3"/></svg><span>Plán</span></a><a href="#vykon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 8-10M15 4h5v5"/></svg><span>Výkon</span></a><a href="#telo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M5 10l7 1 7-1M12 11v5m0 0-4 6m4-6 4 6"/></svg><span>Tělo</span></a><a href="#spanek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10"/></svg><span>Spánek</span></a><a href="#zaznam"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l2-6 4 13 3-9 1 2h4"/></svg><span>Záznam</span></a><a href="#data" class="gear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9M13 4v6M8 14v6"/></svg><span>Nastavení</span></a><button id="jarvisBtn" type="button" aria-expanded="false" aria-controls="trener" aria-label="Jarvis"><i class="orb" aria-hidden="true"></i></button></nav>
+<nav class="dock" aria-label="Obrazovky"><a href="#dnes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12l7-7"/></svg><span>Dnes</span></a><a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v4m8-4v4M8 14h3m2 0h3"/></svg><span>Plán</span></a><a href="#vykon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-6 4 3 8-10M15 4h5v5"/></svg><span>Pokrok</span></a><a href="#telo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M5 10l7 1 7-1M12 11v5m0 0-4 6m4-6 4 6"/></svg><span>Tělo</span></a><a href="#data" class="gear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9M13 4v6M8 14v6"/></svg><span>Nastavení</span></a><button id="jarvisBtn" type="button" aria-expanded="false" aria-controls="trener" aria-label="Jarvis"><i class="orb" aria-hidden="true"></i></button></nav>
 <aside class="coach" id="trener" aria-label="Asistent Jarvis">
   <div class="jh"><i class="orb" aria-hidden="true"></i><div><h2>Jarvis</h2><span id="coachStatus" role="status"></span></div><a class="btn" href="#kouc">Celá obrazovka</a><button class="btn" id="jClose" type="button">Zavřít</button></div>
   <div id="ciJ"></div>
@@ -360,6 +411,7 @@
 </aside>
 <div class="bootscr" aria-hidden="true"><i class="orb"></i><b>Načítám data z hodinek</b></div>
 <script src="js/engine.js"></script>
+<script src="js/trener.js"></script>
 <script src="js/boards.js"></script>
 </body>
 </html>
