@@ -89,7 +89,7 @@ function adaptPlan(p) {
   if (testNow() && days.some(d => d.date > S.profile.t5.date && d.items.some(i => i.sport === "run" && i.key)) && diffDays(S.profile.t5.date, TODAY) < 42) log.push(`Tempa počítám z testu 5 km (${mmss(testNow().sec)}).`);
   const J = runJump();
   if (J && !J.ok) {
-    log.push(`Běh ${fmtD(J.a.date)} ${km1(J.a.dist)} km byl o ${J.pct} % delší než tvoje maximum za měsíc. ${J.days < 2 ? "Další běh nejdřív za dva dny a vyplň check-in dva dny po sobě." : `Dokud check-in nepotvrdí holeně do 2/10, je strop ${km1(Math.floor(runCap(addDays(TODAY, 1)).cap * 10) / 10)} km.`}`);
+    log.push(`Běh ${fmtD(J.a.date)} ${km1(J.a.dist)} km byl o ${J.pct} % delší než tvoje maximum za měsíc. ${J.days < 2 ? `Další běh nejdřív ${fmtD(addDays(J.a.date, 3))} a do té doby vyplň každé ráno check-in.` : `Dokud check-in nepotvrdí holeně do 2/10, je strop ${km1(Math.floor(runCap(addDays(TODAY, 1)).cap * 10) / 10)} km.`}`);
     days.forEach(d => { const n = diffDays(J.a.date, d.date); if (n < 1 || n > 2 || d.date < TODAY) return; d.items = d.items.filter(i => i.sport !== "run").map(i => i.sport === "strength" && /noh/i.test(i.title) ? { ...i, steps: ["Den po dlouhém běhu: váhy o třetinu níž, RPE do 5, výpony jen bez bolesti.", ...i.steps] } : i); });
   }
   // zmeškaný hlavní běh: druhý den ho lze dohnat, později už ne

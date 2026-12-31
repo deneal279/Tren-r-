@@ -615,13 +615,16 @@ async function makeAiPlan() {
   } finally { btn.disabled = false; }
 }
 
+const dayDone = items => { const T = items.filter(i => i.mins && i.sport !== "other"), D = new Set(actsOn(TODAY).map(a => a.sport)); return T.length > 0 && T.every(i => D.has(i.sport)); };
 function renderTodayWorkout() {
   const p = S.plan || currentPlan(), day = p.days.find(d => d.date === TODAY), items = day?.items || [], acts = actsOn(TODAY);
   const rd = Number.isFinite(S.m.last.ready) ? S.m.last.ready : S.m.days[S.m.days.length - 2]?.ready;
   let html = "";
   if (acts.length) html += `<p class="done" style="font-size:13px;margin:0 0 8px">Dnes už máš hotovo: ${acts.map(a => `${esc(a.name)} (${fmtDur(a.dur)}, ${r0(a.tss)} TSS)`).join(", ")}</p>`;
   if (!items.length) html += `<p class="rest" style="font-size:14px">Dnes je v plánu volno. Dej si 15 minut mobility, dobře se najez a jdi včas spát.</p>`;
+  if (dayDone(items)) html += `<p class="sg">Dnešek máš splněný. Teď jídlo, pití a spánek.</p>`;
   for (const it of items) {
+    if (acts.some(a => a.sport === it.sport)) { html += `<p class="note">Splněno z plánu: ${esc(it.title)}</p>`; continue; }
     const adapt = it.adj ? `<div class="adapt ${it.adjC === "bad" ? "bad" : ""}">${esc(it.adj)}</div>` : "";
     html += `<div class="wo"><i class="b-${esc(it.sport)}"></i><div><h3>${esc(it.title)}${it.key ? ` <span class="pill info" data-tip="key">klíčový</span>` : ""}</h3><div class="meta">${it.mins ? fmtDur(it.mins) : ""}${it.tss ? ` · ~${it.tss} TSS` : ""} · ${SPORTS[it.sport] || ""}</div>${it.steps?.length ? `<ol>${it.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}${it.fuel ? `<div class="fuel">${esc(it.fuel)}</div>` : ""}${adapt}</div></div>`;
   }

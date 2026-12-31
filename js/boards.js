@@ -24,6 +24,7 @@ function verdictOf(m) {
   const d = m.last, rd = d.ready ?? m.days[m.days.length - 2]?.ready, v = rd == null ? null : r0(rd), left = m.race?.left ?? 999, taper = m.race && left >= 0 && left <= m.race.R.taper;
   if (v == null) return { v, c: "muted", t: "Chybí ranní data", r: "Spáruj hodinky s telefonem, připravenost se dopočítá." };
   if (taper) return { v, c: "good", t: left ? "Ladění na závod" : "Den závodu", r: left ? `Zbývá ${left} dní. Krátké tréninky s úseky v závodním tempu, o polovinu menší objem, hodně spánku.` : "Snídaně 3 h před startem, rozcvička 15 min a drž plán tempa." };
+  if (dayDone(currentPlan().days.find(q => q.date === TODAY)?.items || [])) return { v, c: "good", t: "Dnešek máš splněný", r: "Teď rozhoduje jídlo, pití a spánek." };
   const g = gate(); return { v, c: g.c, t: { good: "Zelená, jedeš podle plánu", warn: "Oranžová, uber polovinu", bad: "Červená, dnes odpočívej", muted: "Rozhodni podle pocitu" }[g.c], r: GATE[g.c][1] };
 }
 function renderToday(m) {
