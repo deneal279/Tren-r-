@@ -118,6 +118,19 @@ def convert_streams(raw):
     return {k: v for k, v in r.items() if v is not None}
 
 
+def hr_seconds(raw):
+    """Kolik sekund na kterém tepu: [nejnižší tep, [sekundy po jednom tepu]]. Kokpit z toho počítá zóny podle profilu."""
+    st = {x["type"]: x.get("data") or [] for x in raw}
+    t, h = st.get("time") or [], st.get("heartrate") or []
+    if len(t) < 30 or len(h) != len(t):
+        return None
+    c = collections.Counter()
+    for i in range(1, len(t)):
+        if isinstance(h[i], (int, float)) and h[i] > 30:
+            c[round(h[i])] += min(max(t[i] - t[i - 1], 0), 10)  # delší mezera je pauza
+    return [min(c), [round(c[b]) for b in range(min(c), max(c) + 1)]] if c else None
+
+
 def convert_curves(athlete_base):
     """Nejlepší výkony běhu: tempo podle vzdálenosti a tep podle délky, za rok a za 42 dní."""
     out = {}
@@ -166,19 +179,28 @@ def main():
             written.append(f"{name}/{k}: {len(g.get(k, []))}")
         m = (m + datetime.timedelta(days=32)).replace(day=1)
     # podrobné záznamy tréninků a křivky; když selžou, základní data výše jsou už hotová
-    streams = collections.defaultdict(dict)
+    streams, sec = collections.defaultdict(dict), {}
 
     def load(x):
         try:
-            return x, convert_streams(get(f"https://intervals.icu/api/v1/activity/{x['id']}/streams.json"))
+            raw = get(f"https://intervals.icu/api/v1/activity/{x['id']}/streams.json")
+            return x, convert_streams(raw), hr_seconds(raw)
         except (urllib.error.URLError, ValueError, KeyError) as e:
             print("záznam přeskočen", x["id"], e, file=sys.stderr)
-            return x, None
+            return x, None, None
 
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
-        for x, r in pool.map(load, [x for x in acts if x.get("stream_types")]):
+        for x, r, hh in pool.map(load, [x for x in acts if x.get("stream_types")]):
             if r:
                 streams[x["start_date_local"][:7]]["icu-" + str(x["id"])] = r
+            if hh:
+                sec["icu-" + str(x["id"])] = hh
+    for k, items in groups["activities"].items():
+        for a in items:
+            if a["id"] in sec:
+                a["hh"] = sec[a["id"]]
+        with open(os.path.join(out, f"activities-{k}.json"), "w") as f:
+            json.dump({"month": k, "items": sorted(items, key=lambda i: i["date"])}, f, ensure_ascii=False)
     for k, items in streams.items():
         with open(os.path.join(out, f"streams-{k}.json"), "w") as f:
             json.dump({"month": k, "items": items}, f, separators=(",", ":"))

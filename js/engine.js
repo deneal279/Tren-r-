@@ -220,7 +220,7 @@ function insights(m) {
   if (unr && S.source !== "demo") add("warn", "Zátěž je u části tréninků jen odhad", `${unr} tréninků za 28 dní (posilovna, kolo na trenažéru) nemá hodnocení náročnosti. Tep tam skutečnou zátěž podhodnocuje. Ohodnoť je v tabulce Poslední tréninky (RPE 1–10) nebo zapni na hodinkách „Vnímané úsilí“ po aktivitě.`, "Data");
   const wHi = S.acts.filter(a => a.wOwn && a.dur >= 30 && P.ftp && a.wOwn > P.ftp * 1.05).sort((a, b) => b.wOwn - a.wOwn)[0];
   if (wHi) add("info", "FTP v profilu je asi nízké", `Zadal jsi ${wHi.wOwn} W na ${fmtDur(wHi.dur)}, ale FTP v profilu je ${P.ftp} W. Pokud wattům z trenažéru věříš, nastav FTP asi na ${r0(wHi.wOwn * (wHi.dur >= 55 ? 1 : 0.95))} W, jinak se zátěž počítá přehnaně.`, "FTP");
-  const lowHrBike = S.acts.filter(a => a.sport === "bike" && a.trainer && diffDays(a.date, TODAY) < 42 && a.hr && a.hr < ZN.hr[1][0]).length;
+  const lowHrBike = S.acts.filter(a => a.sport === "bike" && a.trainer && diffDays(a.date, TODAY) < 42 && a.hr && a.hr < ZN.hrB[1][0]).length;
   if (lowHrBike >= 3 && S.source !== "demo") add("info", "Nízký tep na trenažéru", `${lowHrBike} jízd na trenažéru má průměrný tep v Z1. Pokud měříš tep zápěstím, na kole bývá nepřesný (ruka je v klidu). Hrudní pás dá věrné hodnoty a zátěž se spočítá správně.`, "Tep");
   const ciT = S.checkins[TODAY];
   if (ciT && ciT.shin >= 4) add("bad", `Bolest holení ${ciT.shin}/10`, "Dnes neběhej. Běh nahraď kolem nebo plaváním a udělej prevenci: zdvihy špiček, lýtka vsedě, pomalé výpony. Když bolest trvá přes týden nebo bolí v klidu, jdi k fyzioterapeutovi.", "Check-in", "Bolí mě holeně. Uprav mi dnešek a tento týden.");
@@ -446,25 +446,33 @@ function renderActs() {
 const paceSec = s => { const m = String(s || "").trim().match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : null; };
 const secPace = v => { v = Math.round(v); return Math.floor(v / 60) + ":" + pad(v % 60); };
 let ZN = null;
+// zóny z tepové rezervy: 60, 70, 80 a 90 % mezi klidovým a maximálním tepem; na kole je maximum odhadem o 7 tepů níž
+const BIKE_HR = 7, hrrZones = (mx, rest) => { const e = [.6, .7, .8, .9].map(f => Math.round(rest + (mx - rest) * f)); return [[null, e[0] - 1], [e[0], e[1] - 1], [e[1], e[2] - 1], [e[2], e[3] - 1], [e[3], null]]; };
+// čas v zónách ze záznamu tepu (hh = [nejnižší tep, [sekundy po jednom tepu]]), přepočtený na délku tréninku
+function hrMinutes(a) {
+  if (!a.hh) return a.z; const Z = a.sport === "bike" ? ZN.hrB : ZN.hr, s = [0, 0, 0, 0, 0]; let t = 0;
+  a.hh[1].forEach((v, i) => { const b = a.hh[0] + i; t += v; s[Math.max(0, Z.findLastIndex(q => q[0] == null || b >= q[0]))] += v; });
+  return t ? s.map(v => Math.round(v / t * a.dur)) : a.z;
+}
 function zones() {
   const P = S.profile, L = P.lthr || Math.round(P.maxHr * 0.9), F = P.ftp, T = paceSec(P.runPace), C = paceSec(P.css);
   const R = (a, b, base) => [a == null ? null : Math.round(base * a), b == null ? null : Math.round(base * b)];
   return {
     lthr: L, auto: !P.lthr,
-    hr: [[null, Math.round(L * .85) - 1], [Math.round(L * .85), Math.round(L * .89)], [Math.round(L * .90), Math.round(L * .94)], [Math.round(L * .95), Math.round(L * .99)], [L, null]],
+    hr: hrrZones(P.maxHr, P.restHr), hrB: hrrZones(P.maxHr - BIKE_HR, P.restHr),
     pw: F ? [R(null, .55, F), R(.56, .75, F), R(.76, .90, F), R(.91, 1.05, F), R(1.06, 1.20, F)] : null,
     run: T ? [[T * 1.29, null], [T * 1.14, T * 1.29], [T * 1.06, T * 1.13], [T * 0.99, T * 1.05], [null, T * 0.97]] : null,
     swim: C ? [[C + 15, null], [C + 8, C + 14], [C + 3, C + 7], [C - 1, C + 2], [null, C - 2]] : null
   };
 }
 const ZS = {
-  hr: k => { const [a, b] = ZN.hr[k]; return a == null ? `pod ${b + 1} tepů` : b == null ? `nad ${a} tepů` : `${a}–${b} tepů`; },
+  hr: (k, bike) => { const [a, b] = (bike ? ZN.hrB : ZN.hr)[k]; return a == null ? `pod ${b + 1} tepů` : b == null ? `nad ${a} tepů` : `${a}–${b} tepů`; },
   pw: k => { if (!ZN.pw) return ""; const [a, b] = ZN.pw[k]; return a == null ? `pod ${b} W` : `${a}–${b} W`; },
   run: k => { if (!ZN.run) return ""; const [a, b] = ZN.run[k]; return b == null ? `pomaleji než ${secPace(a)}/km` : a == null ? `rychleji než ${secPace(b)}/km` : `${secPace(a)}–${secPace(b)}/km`; },
   swim: k => { if (!ZN.swim) return ""; const [a, b] = ZN.swim[k]; return b == null ? `pomaleji než ${secPace(a)}/100 m` : a == null ? `rychleji než ${secPace(b)}/100 m` : `${secPace(a)}–${secPace(b)}/100 m`; }
 };
 const ZNAMES = ["Z1 Regenerace", "Z2 Aerobní", "Z3 Tempo", "Z4 Práh", "Z5 VO2max"];
-function zonesText() { return ZNAMES.map((n, k) => `${n}: ${ZS.hr(k)}${ZS.run(k) ? "; běh " + ZS.run(k) : ""}${ZS.swim(k) ? "; plavání " + ZS.swim(k) : ""}${ZS.pw(k) ? "; kolo " + ZS.pw(k) : ""}`).join(" | ") + ` (LTHR ${ZN.lthr}${ZN.auto ? ", odhad" : ""})`; }
+function zonesText() { return ZNAMES.map((n, k) => `${n}: ${ZS.hr(k)}${ZS.run(k) ? "; běh " + ZS.run(k) : ""}${ZS.swim(k) ? "; plavání " + ZS.swim(k) : ""}${ZS.pw(k) ? "; kolo " + ZS.pw(k) : ""}`).join(" | ") + ` (tepové zóny z tepové rezervy: max ${S.profile.maxHr}, klid ${S.profile.restHr}; na kole tep ${ZNAMES.map((n, k) => `Z${k + 1} ${ZS.hr(k, true)}`).join(", ")}; prahový tep v běhu ${ZN.lthr}${ZN.auto ? ", odhad" : ""})`; }
 
 /* ---------------- Workout library & weekly plan ---------------- */
 const PHASE = { base: "Základ", build: "Rozvoj", peak: "Vrchol", taper: "Ladění" };
@@ -478,11 +486,11 @@ const STRENGTH = {
 };
 function wo(kind, mins, ph) {
   mins = Math.max(15, Math.round(mins / 5) * 5);
-  const h = ZS.hr, pw = k => ZS.pw(k) ? `, ${ZS.pw(k)}` : "", rn = k => ZS.run(k) ? `, ${ZS.run(k)}` : "", sw = k => ZS.swim(k) ? ` (${ZS.swim(k)})` : "";
+  const h = k => ZS.hr(k, /^bike/.test(kind)), pw = k => ZS.pw(k) ? `, ${ZS.pw(k)}` : "", rn = k => ZS.run(k) ? `, ${ZS.run(k)}` : "", sw = k => ZS.swim(k) ? ` (${ZS.swim(k)})` : "";
   const F = S.profile.ftp;
   const L = {
     bike_vo2: () => { const n = ph === "taper" ? 3 : ph === "peak" ? 5 : 4; return ["bike", `Kolo – VO2max ${n}× 4 min`, true, [`Rozjetí 15 min v Z1–2 (${h(1)})`, `3× 30 s svižně na prokrvení`, `${n}× 4 min v Z5 (${h(4)}${pw(4)}), mezi nimi 4 min lehce`, `Zbytek v Z2 (${h(1)}), vyjetí 10 min`]]; },
-    bike_ss: () => { const n = mins >= 75 ? 3 : 2; return ["bike", `Kolo – sweet spot ${n}× 12 min`, true, [`Rozjetí 15 min v Z1–2`, `${n}× 12 min na hranici Z3/Z4 (${ZN.hr[2][0]}–${ZN.hr[3][0] + 3} tepů${F ? `, ${Math.round(F * .88)}–${Math.round(F * .94)} W` : ""}), mezi nimi 5 min lehce`, `Zbytek v Z2, vyjetí 10 min`]]; },
+    bike_ss: () => { const n = mins >= 75 ? 3 : 2; return ["bike", `Kolo – sweet spot ${n}× 12 min`, true, [`Rozjetí 15 min v Z1–2`, `${n}× 12 min na hranici Z3/Z4 (${r0(ZN.lthr * .9) - BIKE_HR}–${r0(ZN.lthr * .97) - BIKE_HR} tepů${F ? `, ${Math.round(F * .88)}–${Math.round(F * .94)} W` : ""}), mezi nimi 5 min lehce`, `Zbytek v Z2, vyjetí 10 min`]]; },
     bike_tempo: () => ["bike", `Kolo – tempo 2× 15 min`, true, [`Rozjetí 15 min v Z1–2`, `2× 15 min v Z3 (${h(2)}${pw(2)}), kadence 85–95, mezi nimi 5 min lehce`, `Zbytek v Z2 (${h(1)}), vyjetí 10 min`]],
     bike_long: () => ["bike", `Kolo – dlouhá vytrvalost`, false, [`${fmtDur(mins)} rovnoměrně v Z2 (${h(1)}${pw(1)})`, `Kadence 85–95, do kopců nepřekračuj Z3`, `Trénuj výživu: ${mins >= 120 ? "60–80" : "40–60"} g sacharidů za hodinu`]],
     bike_easy: () => ["bike", `Kolo – lehké protočení`, false, [`${fmtDur(mins)} v Z1 (${h(0)}), kadence 90–100`, `Cílem je prokrvení, ne trénink`]],
@@ -690,9 +698,9 @@ async function saveBody(m) {
 
 /* ---------------- Performance ---------------- */
 function renderZoneTable() {
-  const z = ZN, cols = [["Tep", ZS.hr], ...(z.run ? [["Běh", ZS.run]] : []), ...(z.swim ? [["Plavání", ZS.swim]] : []), ...(z.pw ? [["Kolo (výkon)", ZS.pw]] : [])];
+  const z = ZN, cols = [["Tep", k => ZS.hr(k)], ["Tep na kole", k => ZS.hr(k, true)], ...(z.run ? [["Běh", ZS.run]] : []), ...(z.swim ? [["Plavání", ZS.swim]] : []), ...(z.pw ? [["Kolo (výkon)", ZS.pw]] : [])];
   $("#zoneTable").innerHTML = `<thead><tr><th>Zóna</th>${cols.map(c => `<th data-tip="${TK(c[0])}">${c[0]}</th>`).join("")}</tr></thead><tbody>${ZNAMES.map((n, k) => `<tr><td><span class="zdot z${k + 1}"></span><span data-tip="z${k + 1}">${n}</span></td>${cols.map(c => `<td class="num">${esc(c[1](k).replace(/^(pod|nad|pomaleji než|rychleji než) /, m0 => m0 === "pod " || m0 === "rychleji než " ? "< " : "> "))}</td>`).join("")}</tr>`).join("")}</tbody>`;
-  $("#zoneSub").textContent = `Z prahového tepu ${z.lthr}${z.auto ? " (odhad 90 % max. tepu, zadej přesný v profilu)" : ""}, prahového tempa a CSS z profilu`;
+  $("#zoneSub").textContent = `Z tepové rezervy: maximum ${S.profile.maxHr}, klidový tep ${S.profile.restHr}. Na kole počítám maximum o ${BIKE_HR} tepů níž.`;
 }
 function renderRecords() {
   const A = S.acts, best = (f, filt) => A.filter(filt).reduce((b, a) => !b || f(a) > f(b) ? a : b, null);
@@ -1020,11 +1028,11 @@ async function saveData() {
 }
 const RPE_IF = [0, .5, .55, .6, .67, .74, .8, .87, .93, 1.0, 1.05];
 const RPE_TXT = ["", "1 · velmi lehce", "2 · lehce", "3 · pohodově", "4 · mírně", "5 · středně", "6 · svižně", "7 · těžce", "8 · velmi těžce", "9 · skoro naplno", "10 · maximum"];
-const ENDUR = new Set(["swim", "bike", "run"]);
+const ENDUR = new Set(["swim", "bike", "run"]), ENDTYPE = /Ski|Hike|Snowshoe|Rowing|Elliptical/;
 /* Effective load: own watts > own RPE > Garmin RPE (strength, indoor bike, swim) > heart rate. Strength never uses HR zones. */
 function effLoad(a) {
   const o = S.ovr[a.id] || {}, h = (a.dur || 0) / 60, F = S.profile.ftp, own = Number(o.rpe) || 0, grm = Number(a.rpe) || 0;
-  let tss = a.tss || 0, src = ENDUR.has(a.sport) ? "tep" : "odhad", z = ENDUR.has(a.sport) ? a.z : null, rpe = own || grm || 0;
+  let tss = a.tss || 0, src = ENDUR.has(a.sport) ? "tep" : "odhad", z = ENDUR.has(a.sport) || ENDTYPE.test(a.type || "") ? hrMinutes(a) : null, rpe = own || grm || 0;
   const fromRpe = r => { const IF = RPE_IF[clamp(Math.round(r), 1, 10)]; return h * IF * IF * 100; };
   if (a.sport === "bike" && Number(o.w) > 0 && F > 0) {
     const IF = Math.min(1.15, Number(o.w) * 1.03 / F); tss = h * IF * IF * 100; src = "W";
@@ -1038,7 +1046,7 @@ function effLoad(a) {
 function applyData() {
   if (S.userActs.length) { S.acts = S.userActs; S.well = S.userWell; S.source = "user"; }
   else { const d = DEMO || (DEMO = genDemo()); S.acts = d.acts; S.well = S.userWell.length ? S.userWell : d.well; S.source = S.userWell.length ? "user" : "demo"; if (S.userWell.length) S.acts = d.acts; }
-  S.acts = S.acts.map(effLoad);
+  ZN = zones(); S.acts = S.acts.map(effLoad);
   render();
   maybeBrief();
 }
@@ -1124,7 +1132,7 @@ function renderPotential() {
   const f = $("#potForm"); if (!f.dataset.dirty) { f.elements.pSwim.value = P.pSwim || ""; f.elements.pBike.value = P.pBike || ""; f.elements.pRun.value = P.pRun || ""; f.elements.prSwimKm.value = P.prSwimKm || ""; f.elements.prRideKm.value = P.prRideKm || ""; f.elements.prRun10.value = P.prRun10 || ""; }
   const pace = (i, t) => i === 0 ? `${secPace(t * 60 / (X.dist[0] * 10))}/100 m` : i === 1 ? `${cz(X.dist[1] / (t / 60))} km/h` : `${secPace(t * 60 / X.dist[2])}/km`;
   const src = i => i === 0 && X.bestSwim ? `${esc(X.bestSwim.name)} ${fmtD(X.bestSwim.date)}: ${r0(X.bestSwim.dist * 1000)} m za ${fmtT(X.bestSwim.dur)}` : i === 1 && X.bestRide ? `${fmtD(X.bestRide.date)}: ${cz(X.bestRide.dist)} km za ${fmtT(X.bestRide.dur)} (${cz(X.bestRide.dist / (X.bestRide.dur / 60))} km/h), v závodě +6 %` : i === 2 && (X.bestRun || X.manFresh) ? `${X.manFresh && X.freshRun === X.manFresh ? `tvůj osobák 10 km ${esc(S.profile.prRun10)}` : `${fmtD(X.bestRun.date)}: ${cz(X.bestRun.dist)} km za ${fmtT(X.bestRun.dur)}`} → ${X.dist[2]} km čerstvý ${fmtT(X.freshRun)}${X.fade != null ? `, po kole jsi o ${r0(X.fade * 100)} % pomalejší` : ", po kole +7 %"}` : "venkovní data chybí";
-  const hrT = [ZS.hr(2), ZS.hr(2), `${ZN.hr[2][0]}–${ZN.hr[3][1]} tepů`];
+  const hb = (a, b, o) => `${r0(ZN.lthr * a) - o}–${r0(ZN.lthr * b) - o} tepů`, hrT = [hb(.9, .94, 0), hb(.9, .94, BIKE_HR), hb(.9, .99, 0)];
   $("#potTable").innerHTML = `<thead><tr><th>Disciplína</th><th class="n">Tvůj čas</th><th class="n" data-tip="potData">Z dat Garmin</th><th class="n" data-tip="potential">Potenciál na závod</th><th>Závodní tempo (cíl)</th><th>Z čeho to počítám</th></tr></thead><tbody>` +
     [0, 1, 2].map(i => { const p = X.pot[i], mid = p ? (p[0] + p[1]) / 2 : null; return `<tr><td><span class="sport"><i class="b-${sp[i]}"></i>${names[i]}</span></td><td class="n">${X.own[i] ? fmtT(X.own[i]) : "–"}</td><td class="n">${X.data[i] ? fmtT(X.data[i]) : "–"}</td><td class="n"><b>${p ? `${fmtT(p[0])}–${fmtT(p[1])}` : "–"}</b></td><td>${mid ? `${pace(i, mid)} · ${hrT[i]}` : "–"}</td><td class="name note">${src(i)}</td></tr>`; }).join("") +
     `<tr><td>Depo T1 + T2</td><td class="n">~${fmtT(X.trans[0])}</td><td class="n">–</td><td class="n"><b>~${fmtT(X.trans[1])}</b></td><td>nacvičené přechody</td><td class="name note">běžný amatér, s nácvikem rychleji</td></tr></tbody>`;
@@ -1358,7 +1366,7 @@ function renderRoutine(X) {
 
 /* ---------------- Tooltips (glossary) ---------------- */
 const LABEL_TIP = { "Kondice CTL": "ctl", "Únava ATL": "atl", "Forma TSB": "tsb", "Objem 7 dní": "hours7", "HRV 7 dní": "hrv", "HRV": "hrv", "Klidový tep": "rhr", "Spánek 7 dní": "sleep", "Spánek": "sleep", "Body Battery": "bb", "Kroky 7 dní": "steps",
-  "Plavání": "rSwim", "Kolo": "rBike", "Běh": "rRun", "Síla": "rStr", "Aerobní báze": "rBase", "Intenzita": "rInt", "Regenerace": "rReg", "Pravidelnost": "rCons", "Tep": "lthr", "Kolo (výkon)": "ftp" };
+  "Plavání": "rSwim", "Kolo": "rBike", "Běh": "rRun", "Síla": "rStr", "Aerobní báze": "rBase", "Intenzita": "rInt", "Regenerace": "rReg", "Pravidelnost": "rCons", "Tep": "hrr", "Tep na kole": "hrr", "Kolo (výkon)": "ftp" };
 const TK = l => LABEL_TIP[l] || "";
 const cz = v => r1(v).toLocaleString("cs-CZ");
 const GLOSS = {
@@ -1406,7 +1414,8 @@ const GLOSS = {
   heat: { t: "Pravidelnost", d: "Každý čtvereček je jeden den, sytost barvy = zátěž (TSS). Sloupec = týden od pondělí do neděle.", dir: "mid", dirText: "Ideál je pravidelný vzor s 1–2 dny volna týdně, žádné dlouhé mezery." },
   ef: { t: "Aerobní efektivita běhu", d: "Kolik metrů uběhneš na jeden úder srdce (rychlost ÷ tep). Když se zlepšuje aerobní kondice, běžíš při stejném tepu rychleji.", dir: "up", dirText: "Vyšší = lepší. Ovlivňuje ji i teplo, kopce a únava, sleduj trend čáry." },
   vo2max: { t: "VO2max", d: "Maximální spotřeba kyslíku (ml/kg/min), odhad Garminu. Strop aerobního výkonu.", dir: "up" },
-  lthr: { t: "Tepové zóny z LTHR", d: "Zóny se počítají z prahového tepu (LTHR), což je tep, který udržíš asi hodinu na maximum. Nejpřesnější je ho změřit testem: 30 min běhu naplno, průměr posledních 20 min.", dir: "mid" },
+  hrr: { t: "Zóny z tepové rezervy", d: "Rezerva je maximální tep minus klidový. Z2 začíná na 60 %, Z3 na 70 %, Z4 na 80 % a Z5 na 90 % rezervy. Stejně si to nastav v Garminu (% HRR). Maximum je odhad, klidový tep uprav v profilu.", dir: "mid" },
+  lthr: { t: "Prahový tep (LTHR)", d: "Tep, který udržíš asi hodinu na maximum. Slouží pro závodní a prahové úsilí, zóny se z něj nepočítají. Nejpřesnější je ho změřit testem: 30 min běhu naplno, průměr posledních 20 min.", dir: "mid" },
   runPace: { t: "Běžecké tempo", d: "Zóny z prahového tempa (tempo, které udržíš asi hodinu). Pokud je v profilu nepřesné, budou nepřesné i tempa v plánu.", dir: "mid" },
   css: { t: "Plavání – CSS", d: "Critical Swim Speed: tempo na 100 m, které udržíš dlouho. Test: 400 m a 200 m naplno, CSS = (čas 400 − čas 200) ÷ 2.", dir: "mid" },
   ftp: { t: "Výkon – FTP", d: "Functional Threshold Power: výkon ve wattech udržitelný asi hodinu. Watty se dají použít jen s wattmetrem nebo chytrým trenažérem.", dir: "mid" },
