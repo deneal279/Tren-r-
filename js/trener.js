@@ -119,8 +119,8 @@ function adaptPlan(p) {
       if (kindOf(it) === "long") { setKm(it, top); log.push(cap.back ? `Měsíc jsi neběžel, začínáme na ${km1(top)} km.` : `Dlouhý běh zkracuji na ${km1(top)} km. Nejdelší za 30 dní máš ${km1(cap.best)} km.`); }
       else if (kindOf(it) === "q") { days[j].items[k] = mk("run", `Běh ${km1(top)} km v kuse`, r0(top * KMMIN), false, ["Lehce, tep do 152.", "Intervaly se vrátí, až budeš mít za sebou delší běh."], { km: top, k: "ez" }); log.push(`Intervaly ${fmtDL(days[j].date)} měním na lehký běh ${km1(top)} km, na kvalitu teď chybí naběháno.`); }
     } else if (kindOf(it) === "long" && !restful && top >= it.km + .5) {
-      const last = S.acts.filter(a => a.sport === "run" && a.dist >= cap.best * .95 && diffDays(a.date, days[j].date) <= 30)[0], after = last ? [1, 2].map(q => S.checkins[addDays(last.date, q)]?.shin).filter(v => v != null) : [];
-      if (after.length && Math.max(...after) <= 2) { const km = Math.min(top, r1(it.km + 1.5)); setKm(it, km); log.push(`Posledních ${km1(cap.best)} km holeně zvládly, dlouhý běh prodlužuji na ${km1(km)} km.`); }
+      const last = S.acts.filter(a => a.sport === "run" && a.dist >= cap.best * .95 && diffDays(a.date, days[j].date) <= 12)[0], sore = Object.values(S.checkins).some(c => c.shin >= 3 && c.date <= TODAY && diffDays(c.date, TODAY) < 14), after = last ? [1, 2].map(q => S.checkins[addDays(last.date, q)]?.shin).filter(v => v != null) : [];
+      if (after.length && !sore && Math.max(...after) <= 2) { const km = Math.min(top, r1(it.km + 1.5)); setKm(it, km); log.push(`Posledních ${km1(cap.best)} km holeně zvládly, dlouhý běh prodlužuji na ${km1(km)} km.`); }
     }
   }
   // návrat po pauze
