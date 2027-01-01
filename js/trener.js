@@ -63,17 +63,17 @@ function seasonWeek(mon) {
     [Q("závodní tempo 4× 2 km", 72, 9.5, `4× 2 km kolem ${rp}, mezi tím 2 min volně`), "brick", nor(5), TEST, "brick", Q("závodní tempo 3× 3 km", 80, 10.5, `3× 3 km kolem ${rp}, mezi tím 3 min volně`)],
     ["brick", Q("závodní tempo 2× 4 km", 76, 10, `2× 4 km kolem ${rp}, mezi tím 4 min volně`), "brick", TEST, "brick", nor(5)],
     [Q("závodní tempo 4× 3 min", 40, 5.5, `4× 3 min kolem ${rp}, mezi tím 2 min volně`), Q("rozběhání 20 min", 20, 2.5, "15 min volně a 4× 20 s v závodním tempu")]][i];
-  let r = runs?.[n] || nor(4); const tue = r === "brick" ? [mk("bike", "Kolo – závodní úsilí", i === 4 ? 75 : 60, true, ["10 min rozjetí", "Závodní úsilí RPE 6–7, 60 g sacharidů za hodinu", "Na závěr 5 min lehčeji a rovnou do bot"]), mk("run", "Běh hned po kole", i === 4 ? 42 : 32, true, [`Prvních 5 min lehce, pak kolem ${rp}`, "Trénuj i pití a jídlo na kole"], { km: i === 4 ? 6 : 4.5, k: "q" })] : [r];
-  const bikes = [["Kolo – 4× 8 min", 60, "4× 8 min RPE 7–8, mezi tím 3 min lehce"], ["Kolo – síla 5× 5 min", 60, "5× 5 min těžký převod, 60–65 ot/min, RPE 7"], ["Kolo – tempo 2× 20 min", 65, "2× 20 min RPE 7, mezi tím 5 min lehce"]][n % 3];
+  let r = runs?.[n] || nor(4); const wed = r === "brick" ? [mk("bike", "Kolo – závodní úsilí", i === 4 ? 75 : 60, true, ["10 min rozjetí", "Závodní úsilí RPE 6–7, 60 g sacharidů za hodinu", "Na závěr 5 min lehčeji a rovnou do bot"]), mk("run", "Běh hned po kole", i === 4 ? 42 : 32, true, [`Prvních 5 min lehce, pak kolem ${rp}`, "Trénuj i pití a jídlo na kole"], { km: i === 4 ? 6 : 4.5, k: "q" })] : [r];
+  const bikes = [["Kolo – threshold 4× 8 min", 60, "4× 8 min RPE 7–8, mezi tím 3 min lehce"], ["Kolo – síla 5× 5 min", 60, "5× 5 min těžký převod, 60–65 ot/min, RPE 7"], ["Kolo – threshold 2× 20 min", 65, "2× 20 min RPE 7–8, mezi tím 5 min lehce"]][n % 3];
   const bike = taper ? mk("bike", "Kolo – krátce svižně", n ? 30 : 45, false, ["10 min lehce", n ? "3× 2 min závodně" : "3× 5 min závodně, mezi tím 3 min lehce", "Zbytek volně"]) : easy || r === "brick" ? mk("bike", "Kolo – volně", 45, false, ["RPE 3, 85–90 ot/min"]) : mk("bike", bikes[0], bikes[1], true, ["10 min rozjetí a 3× 20 s svižně", bikes[2], "RPE platí víc než tep z trenažéru", "5 min vyjetí"]);
   const a = i ? S.season.phases[i - 1].km : 6, f = [.15, .35, .6, 0, .8, 1][n], km = taper ? 6 : easy ? r1(a * .65) : r1(a + (P.km - a) * f), long = mk("run", `Dlouhý běh ${km1(km)} km`, r0(km * KMMIN), true, ["V kuse, tep do 152. Rozhoduje tep, ne tempo.", km >= 9 ? "S sebou pití a 30–40 g sacharidů za hodinu." : "Povedlo se, když bys na konci zvládl ještě kilometr."], { km, k: "long" });
   const up = mk("strength", "Posilovna – horní část těla", taper ? 30 : 50, false, ["Stahování kladky nebo shyby 4× 8", "Tlaky s jednoručkami 3× 8", "Přítahy v předklonu 3× 10", "Tlaky nad hlavu 3× 10", "Plank 3× 40 s", easy || taper ? "RPE 6, odlehčeno." : "RPE 7–8, 2 opakování v záloze."]);
   const legs = mk("strength", "Posilovna – nohy", easy || i > 2 ? 40 : 50, !easy, [`Dřep nebo leg press ${easy ? "2× 5 lehčeji" : i > 2 ? "3× 4 těžce" : "4× 4 těžce"}`, `Mrtvý tah ${easy ? "2× 5 lehčeji" : "3× 4"}`, "Bulharský dřep 2× 8 na nohu", "Výpony vsedě 4× 10, 3 s dolů", "Zdvihy špiček 3× 15"]);
-  const ez = mk("run", "Běh před posilovnou", 30, false, ["Lehce v kuse, tep do 152", "Holeně 3/10 a víc: tenhle běh škrtni jako první."], { km: 3.7, k: "ez" });
+  const z2m = taper ? 30 : easy ? 50 : 90, z2 = mk("bike", z2m > 60 ? "Kolo – delší Z2 po nohách" : "Kolo – Z2 po nohách", z2m, false, [`${z2m} min plynule, RPE 3, 85–90 ot/min, tep 133–147`, "Nejdřív posilovna, pak kolo. Mezi tím banán a pití.", ...(z2m > 60 ? ["30–40 g sacharidů za hodinu."] : []), "Když jsou nohy prázdné, zkrať to na 30 min."]);
   const swim = mk("swim", i > 2 ? "Plavání – otevřená voda" : "Plavání", 40, false, ["300 m rozplavání", easy || taper ? "600 m volně" : n % 2 ? "3× 400 m v závodním tempu, pauza 30 s" : "10× 100 m na CSS, pauza 15 s", "200 m volně"]);
   const free = mk("other", i === 2 || i === 3 ? "Tvůj den: nejlíp dlouhé kolo 60–80 km" : "Tvůj den: cokoliv nebo nic", 0, false, ["Dělej, na co máš chuť. Nic nemusíš.", "Dáš dlouhý běh už dnes? V neděli pak jen plav."]);
-  const thu = taper ? (n ? [] : [mk("strength", "Posilovna – lehce", 25, false, ["2 série od každého, RPE 5"])]) : easy ? [legs] : [ez, legs];
-  const days = [[up], tue, [bike], thu, [], taper && n ? [mk("other", "Kontrola kola a výbavy, krátká procházka", 0, false, [])] : [free], taper && n ? [mk("other", "Závod. Užij si ho.", 0, true, S.season.race.map(x => x.join(": ")))] : [long, swim]];
+  const thu = taper ? (n ? [] : [mk("strength", "Posilovna – lehce", 25, false, ["2 série od každého, RPE 5"]), z2]) : [legs, z2];
+  const days = [taper && n ? [bike] : [bike, up], [], wed, thu, [], taper && n ? [mk("other", "Kontrola kola a výbavy, krátká procházka", 0, false, [])] : [free], taper && n ? [mk("other", "Závod. Užij si ho.", 0, true, S.season.race.map(x => x.join(": ")))] : [long, swim]];
   return { mon, name: easy ? "Odlehčení a test" : `${P.name}, ${n + 1}. týden`, note: P.goal, gen: true, days: days.map((x, k) => ({ date: addDays(mon, k), items: x })) };
 }
 const phaseName = () => S.season ? S.season.phases[phaseAt(TODAY)]?.name || "Před startem bloku" : PHASE[S.plan?.ph || "base"];
@@ -92,10 +92,11 @@ function adaptPlan(p) {
     log.push(`Běh ${fmtD(J.a.date)} ${km1(J.a.dist)} km byl o ${J.pct} % delší než tvoje maximum za měsíc. ${J.days < 2 ? `Další běh nejdřív ${fmtD(addDays(J.a.date, 3))} a do té doby vyplň každé ráno check-in.` : `Dokud check-in nepotvrdí holeně do 2/10, je strop ${km1(Math.floor(runCap(addDays(TODAY, 1)).cap * 10) / 10)} km.`}`);
     days.forEach(d => { const n = diffDays(J.a.date, d.date); if (n < 1 || n > 2 || d.date < TODAY) return; d.items = d.items.filter(i => i.sport !== "run").map(i => i.sport === "strength" && /noh/i.test(i.title) ? { ...i, steps: ["Den po dlouhém běhu: váhy o třetinu níž, RPE do 5, výpony jen bez bolesti.", ...i.steps] } : i); });
   }
+  const legDay = j => days[j]?.items.some(i => i.sport === "strength" && /noh/i.test(i.title));
   // zmeškaný hlavní běh: druhý den ho lze dohnat, později už ne
   for (let j = 0; j < ix; j++) {
     const k = find(j, ["q", "test"]); if (k < 0) continue; let ran = false; for (let t = j; t <= ix; t++) if (ranOn(days[t].date).length) ran = true; if (ran) continue;
-    if (ix - j === 1 && find(ix, ["q", "test", "long"]) < 0) { const it = { ...days[j].items[k] }, b = days[ix].items.findIndex(i => i.sport === "bike" && i.key); if (b >= 0) drop(ix, b); days[ix].items.unshift(it); if (ix < 6) { const e = find(ix + 1, ["ez"]); if (e >= 0) drop(ix + 1, e); } log.push(`Včerejší hlavní běh jsem přesunul na dnešek${b >= 0 ? " místo kola" : ""}.`); }
+    if (ix - j === 1 && !legDay(ix) && find(ix, ["q", "test", "long"]) < 0) { const it = { ...days[j].items[k] }, b = days[ix].items.findIndex(i => i.sport === "bike" && i.key); if (b >= 0) drop(ix, b); days[ix].items.unshift(it); if (ix < 6) { const e = find(ix + 1, ["ez"]); if (e >= 0) drop(ix + 1, e); } log.push(`Včerejší hlavní běh jsem přesunul na dnešek${b >= 0 ? " místo kola" : ""}.`); }
     else log.push("Hlavní běh týdne už nedoháněj. Důležitější je dlouhý běh.");
   }
   // dlouhý běh už je hotový
@@ -107,6 +108,7 @@ function adaptPlan(p) {
     if (ranOn(days[j].date).length) continue; const it = days[j].items[k], kd = kindOf(it), when = j === ix ? "Včera" : "Dnes";
     if (kd === "ez") { drop(j, k); log.push(`${when} jsi běžel, krátký běh ${j === ix ? "dnes" : "zítra"} škrtám. Holeně chtějí 48 hodin.`); }
     else if (kd === "long") { setKm(it, r1(it.km * .7)); log.push(`${when} jsi běžel, dlouhý běh zkracuji na ${km1(it.km)} km.`); }
+    else if (legDay(j + 1)) { const m = it.mins; days[j].items[k] = mk("bike", "Kolo – intervaly místo běhu", m, true, ["10 min rozjetí", "5× 3 min RPE 8, mezi tím 3 min lehce", "Vsedě, bez nárazů. Zbytek volně."]); log.push(`${when} jsi běžel a holeně chtějí 48 hodin. Intervaly dej ${j === ix ? "dnes" : "zítra"} na kole.`); }
     else if (j < 6 && find(j + 1, ["ez", "q", "test", "long"]) < 0) { drop(j, k); const b = days[j + 1].items.findIndex(i => i.sport === "bike"); if (b >= 0) days[j].items.push(drop(j + 1, b)); days[j + 1].items.unshift(it); if (j + 2 <= 6) { const e = find(j + 2, ["ez"]); if (e >= 0) drop(j + 2, e); } log.push(`${when} jsi běžel, hlavní běh posouvám o den. Kolo jde místo něj.`); }
   }
   // velká zátěž předchozí den a strop délky
@@ -184,7 +186,7 @@ function renderScore() {
   const Z = S.season, p = Z?.phases[Math.max(0, phaseAt(TODAY))], C = runCap(addDays(TODAY, 1)), t = testNow(), w = weightModel(), sh = shinAfter(), runs = S.acts.filter(a => a.sport === "run" && a.dur >= RUNMIN && diffDays(a.date, TODAY) < 28).length / 4, q = S.m.zones, tot = q.reduce((a, b) => a + b, 0), hard = tot ? (q[2] + q[3] + q[4]) / tot * 100 : null, sl = S.m.sleep7;
   const R = []; const row = (n, now, goal, f, c, d) => R.push(`<div class="sr"><span>${n}</span><b>${now}</b><em>cíl ${goal}</em><div class="sb"><i style="width:${r0(clamp(f, .03, 1) * 100)}%;background:var(--${c})"></i></div><p>${d}</p></div>`), col = f => f >= .95 ? "good" : f >= .6 ? "warn" : "bad";
   if (p) { const f = C.back ? 0 : C.best / p.km; row("Nejdelší běh za 30 dní", C.back ? "žádný" : km1(C.best) + " km", p.km + " km", f, col(f), "Nohy vyběháš délkou. Přidávej po 10 %."); }
-  row("Běhy týdně", km1(runs), "3", runs / 3, col(runs / 3), "Tvoje největší brzda. Raději třikrát kratší než jednou naplno.");
+  row("Běhy týdně", km1(runs), "2", runs / 2, col(runs / 2), "Dva běhy stačí, když je nevynecháš. Základ dobíháš na kole.");
   if (p?.test) { const g = parseT(p.test) * 60, f = t ? g / t.sec : .9; row("5 km na čas", t ? mmss(t.sec) : "netestováno", p.test, t ? f : 0, t ? (f >= 1 ? "good" : "warn") : "other", t ? "Další test ukáže, jestli práh roste." : `Poprvé ${fmtD(p.testAt)}`); }
   if (sh != null) row("Holeně 1–2 dny po běhu", cz(sh) + "/10", "do 2", 2 / Math.max(2, sh), sh <= 2 ? "good" : sh <= 3.5 ? "warn" : "bad", "Bolí po rychlých bězích. Lýtka vsedě dvakrát týdně.");
   if (hard != null) row("Čas nad lehkou zónou", r0(hard) + " %", "kolem 30 %", hard / 30, hard < 18 ? "warn" : hard > 45 ? "bad" : "good", "Málo hodin, proto víc kvality.");
