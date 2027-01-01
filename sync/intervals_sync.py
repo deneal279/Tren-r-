@@ -138,7 +138,7 @@ def convert_curves(athlete_base):
     hr = get(athlete_base + "/hr-curves.json?type=Run&curves=1y,42d")["list"]
     for c in pace:
         rows = []
-        for want in (400, 1000, 1609, 3000, 5000, 10000, 15000):
+        for want in (400, 805, 1000, 1609, 3000, 5000, 10000, 15000):
             i = min(range(len(c["distance"])), key=lambda i: abs(c["distance"][i] - want), default=None)
             if i is not None and abs(c["distance"][i] - want) < want * 0.03:
                 rows.append({"m": want, "s": c["values"][i]})
