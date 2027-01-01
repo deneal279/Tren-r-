@@ -277,7 +277,7 @@ function renderBlok() {
   const w = W[blokI], top = Math.max(...W.map(q => sum(q, i => i.sport === "run")));
   $("#blokT").textContent = `Blok: ${B.title}`; $("#blokS").textContent = `${W.length} týdnů, ${fmtD(W[0].mon)}–${fmtD(addDays(W[W.length - 1].mon, 6))} Sloupce jsou minuty běhu. Klepni na týden.`;
   $("#blokW").innerHTML = W.map((q, i) => { const m = sum(q, x => x.sport === "run"); return `<button type="button" data-i="${i}" aria-pressed="${i === blokI}" aria-label="Týden ${i + 1}, ${esc(q.name)}, běh ${m} minut"><b>${m}</b><i style="height:${r0(10 + m / top * 54)}px"></i><span>${i + 1}. týden</span></button>`; }).join("");
-  $("#blokN").innerHTML = `<b>${blokI + 1}. týden, ${esc(w.name)}.</b> ${esc(w.note)} Celkem ${cz(sum(w, i => i.sport !== "other") / 60)} h a k tomu sobota.`;
+  $("#blokN").innerHTML = `<b>${blokI + 1}. týden, ${esc(w.name)}.</b> ${esc(w.note)} Celkem ${cz(sum(w, i => i.sport !== "other") / 60)} h a k tomu pátek a sobota podle tebe.`;
   $("#blokD").innerHTML = w.days.map((d, i) => `<div class="day${d.date === TODAY ? " is-today" : ""}"><h4><span>${DOW[i]}</span><span class="note">${fmtD(d.date)}</span></h4>${d.items.map(x => itemHTML(x, false)).join("") || `<div class="rest">Volno</div>`}</div>`).join("");
 }
 function renderPlanBoard() {

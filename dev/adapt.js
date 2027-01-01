@@ -14,13 +14,16 @@ const root = path.join(__dirname, '..'), F = JSON.parse(fs.readFileSync(path.joi
   // 5. týden bloku: po dlouhý 6,5, út threshold + horní část, st běh 5× 3, čt nohy + delší kolo, ne plavání
   const mon = '2027-02-01', tue = '2027-02-02', wed = '2027-02-03', thu = '2027-02-04', H = [['2027-01-18', 'run', 40, 5], ['2027-01-27', 'run', 50, 6.4]], W = [wed, 'run', 46, 5.8], M = [mon, 'run', 52, 6.5];
   const t = (n, o, f) => run(n, { base: H, ...o }, f);
-  await t('běžný týden beze změn', { today: mon }, r => !r.log.length && /6,5/.test(r.d[0]) && /threshold/.test(r.d[1]) && /5× 3/.test(r.d[2]) && /delší Z2/.test(r.d[3]) && !r.d[4] && /^Plav/.test(r.d[6]));
+  await t('běžný týden beze změn', { today: mon }, r => !r.log.length && /6,5/.test(r.d[0]) && /threshold/.test(r.d[1]) && /5× 3/.test(r.d[2]) && /delší Z2/.test(r.d[3]) && /^Volno, běžky/.test(r.d[4]) && /^Volno, běžky/.test(r.d[5]) && /^Plav/.test(r.d[6]));
   await t('po dlouhém běhu zůstanou středeční intervaly', { today: wed, acts: [M] }, r => /Běh – 5× 3/.test(r.d[2]) && !r.log.length);
   await t('zmeškané pondělí nahradí středeční intervaly', { today: tue }, r => /Dlouhý/.test(r.d[2]) && !/5× 3/.test(r.d[2]));
   await t('totéž viděno ve středu', { today: wed }, r => /Dlouhý/.test(r.d[2]));
   await t('zmeškaná středa se na den nohou nepřesouvá', { today: thu, acts: [M] }, r => !/5× 3/.test(r.d.slice(3).join()) && r.log.some(x => /nedoháněj/.test(x)));
   await t('dlouhý běh v neděli smaže pondělní', { today: mon, acts: [['2027-01-31', 'run', 50, 6.4]] }, r => !/Dlouhý/.test(r.d[0]));
   await t('nedělní běžky zkrátí pondělí', { today: mon, acts: [['2027-01-31', 'other', 160, 16, 'Běžky']] }, r => /Dlouhý běh 4 km/.test(r.d[0]));
+  await t('sobotní běžky 2 h pondělí nechají', { today: mon, acts: [['2027-01-30', 'other', 125, 16, 'Běžky']] }, r => /6,5/.test(r.d[0]));
+  await t('sobotní běžky 3,5 h pondělí zkrátí', { today: mon, acts: [['2027-01-30', 'other', 210, 30, 'Běžky']] }, r => /Dlouhý běh 4 km/.test(r.d[0]));
+  await t('páteční běžky pondělí nechají', { today: mon, acts: [['2027-01-29', 'other', 210, 30, 'Běžky']] }, r => /6,5/.test(r.d[0]));
   await t('běh v úterý dá středeční intervaly na kolo', { today: wed, acts: [M, [tue, 'run', 40, 5]] }, r => /^Kolo – intervaly místo/.test(r.d[2]));
   await t('holeně 4 mění běh na kolo', { today: wed, acts: [M], ci: [{ date: wed, shin: 4, energy: 4 }] }, r => /^Kolo místo/.test(r.d[2]));
   await t('holeně 3 po dlouhém běhu dají intervaly na kolo', { today: wed, acts: [M], ci: [{ date: wed, shin: 3, energy: 4 }] }, r => /^Kolo – intervaly místo/.test(r.d[2]));
