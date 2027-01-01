@@ -71,9 +71,9 @@ function seasonWeek(mon) {
   const legs = mk("strength", "Posilovna – nohy", easy || i > 2 ? 40 : 50, !easy, [`Dřep nebo leg press ${easy ? "2× 5 lehčeji" : i > 2 ? "3× 4 těžce" : "4× 4 těžce"}`, `Mrtvý tah ${easy ? "2× 5 lehčeji" : "3× 4"}`, "Bulharský dřep 2× 8 na nohu", "Výpony vsedě 4× 10, 3 s dolů", "Zdvihy špiček 3× 15"]);
   const z2m = taper ? 30 : easy ? 50 : 90, z2 = mk("bike", z2m > 60 ? "Kolo – delší Z2 po nohách" : "Kolo – Z2 po nohách", z2m, false, [`${z2m} min plynule, RPE 3, 85–90 ot/min, tep 133–147`, "Nejdřív posilovna, pak kolo. Mezi tím banán a pití.", ...(z2m > 60 ? ["30–40 g sacharidů za hodinu."] : []), "Když jsou nohy prázdné, zkrať to na 30 min."]);
   const swim = mk("swim", i > 2 ? "Plavání – otevřená voda" : "Plavání", 40, false, ["300 m rozplavání", easy || taper ? "600 m volně" : n % 2 ? "3× 400 m v závodním tempu, pauza 30 s" : "10× 100 m na CSS, pauza 15 s", "200 m volně"]);
-  const free = mk("other", i === 2 || i === 3 ? "Tvůj den: nejlíp dlouhé kolo 60–80 km" : "Tvůj den: cokoliv nebo nic", 0, false, ["Dělej, na co máš chuť. Nic nemusíš.", "Dáš dlouhý běh už dnes? V neděli pak jen plav."]);
+  const free = mk("other", i === 2 || i === 3 ? "Tvůj den: nejlíp dlouhé kolo 60–80 km" : "Tvůj den: cokoliv nebo nic", 0, false, ["Dělej, na co máš chuť. Nic nemusíš.", "Dáš dlouhý běh už dnes? V pondělí si pak dej volno."]);
   const thu = taper ? (n ? [] : [mk("strength", "Posilovna – lehce", 25, false, ["2 série od každého, RPE 5"]), z2]) : [legs, z2];
-  const days = [taper && n ? [bike] : [bike, up], [], wed, thu, [], taper && n ? [mk("other", "Kontrola kola a výbavy, krátká procházka", 0, false, [])] : [free], taper && n ? [mk("other", "Závod. Užij si ho.", 0, true, S.season.race.map(x => x.join(": ")))] : [long, swim]];
+  const days = [taper && n ? [bike] : [long], taper && n ? [] : [bike, up], wed, thu, [], taper && n ? [mk("other", "Kontrola kola a výbavy, krátká procházka", 0, false, [])] : [free], taper && n ? [mk("other", "Závod. Užij si ho.", 0, true, S.season.race.map(x => x.join(": ")))] : [swim]];
   return { mon, name: easy ? "Odlehčení a test" : `${P.name}, ${n + 1}. týden`, note: P.goal, gen: true, days: days.map((x, k) => ({ date: addDays(mon, k), items: x })) };
 }
 const phaseName = () => S.season ? S.season.phases[phaseAt(TODAY)]?.name || "Před startem bloku" : PHASE[S.plan?.ph || "base"];
@@ -93,15 +93,22 @@ function adaptPlan(p) {
     days.forEach(d => { const n = diffDays(J.a.date, d.date); if (n < 1 || n > 2 || d.date < TODAY) return; d.items = d.items.filter(i => i.sport !== "run").map(i => i.sport === "strength" && /noh/i.test(i.title) ? { ...i, steps: ["Den po dlouhém běhu: váhy o třetinu níž, RPE do 5, výpony jen bez bolesti.", ...i.steps] } : i); });
   }
   const legDay = j => days[j]?.items.some(i => i.sport === "strength" && /noh/i.test(i.title));
+  // zmeškaný dlouhý běh: do středy nahradí intervaly, test zůstává
+  const ml = days.findIndex((d, j) => j < ix && find(j, ["long"]) >= 0);
+  if (ml >= 0 && !S.acts.some(a => a.sport === "run" && a.dist >= 2 && a.date >= addDays(days[ml].date, -3) && a.date <= TODAY)) {
+    const q = [ix, ix + 1].find(j => j <= 6 && find(j, ["q"]) >= 0);
+    if (q != null) { days[q].items[find(q, ["q"])] = { ...days[ml].items[find(ml, ["long"])] }; log.push(`Dlouhý běh ti utekl, dej ho ${q === ix ? "dnes" : "zítra"} místo intervalů. Je důležitější.`); }
+    else if (ix - ml <= 2) log.push("Dlouhý běh už tento týden nedoháněj.");
+  }
   // zmeškaný hlavní běh: druhý den ho lze dohnat, později už ne
   for (let j = 0; j < ix; j++) {
     const k = find(j, ["q", "test"]); if (k < 0) continue; let ran = false; for (let t = j; t <= ix; t++) if (ranOn(days[t].date).length) ran = true; if (ran) continue;
     if (ix - j === 1 && !legDay(ix) && find(ix, ["q", "test", "long"]) < 0) { const it = { ...days[j].items[k] }, b = days[ix].items.findIndex(i => i.sport === "bike" && i.key); if (b >= 0) drop(ix, b); days[ix].items.unshift(it); if (ix < 6) { const e = find(ix + 1, ["ez"]); if (e >= 0) drop(ix + 1, e); } log.push(`Včerejší hlavní běh jsem přesunul na dnešek${b >= 0 ? " místo kola" : ""}.`); }
-    else log.push("Hlavní běh týdne už nedoháněj. Důležitější je dlouhý běh.");
+    else log.push("Vynechaný běh už nedoháněj, pokračuj dnešním plánem.");
   }
   // dlouhý běh už je hotový
-  const li = [6, 5].find(j => j >= ix && find(j, ["long"]) >= 0), lk = li != null ? find(li, ["long"]) : -1;
-  if (lk >= 0) { const it = days[li].items[lk], early = days.slice(3, li).flatMap(d => ranOn(d.date)).find(a => a.dist >= it.km * .75); if (early) { drop(li, lk); log.push(`Dlouhý běh máš hotový (${fmtD(early.date)}, ${km1(early.dist)} km). V neděli stačí plavání.`); } }
+  const li = [0, 1, 2, 3, 4, 5, 6].find(j => j >= ix && find(j, ["long"]) >= 0), lk = li != null ? find(li, ["long"]) : -1;
+  if (lk >= 0) { const it = days[li].items[lk], early = [1, 2, 3].flatMap(k => ranOn(addDays(days[li].date, -k))).find(a => a.dist >= it.km * .75); if (early) { drop(li, lk); log.push(`Dlouhý běh máš hotový (${fmtD(early.date)}, ${km1(early.dist)} km). V pondělí už neběhej.`); } }
   // 48 hodin mezi běhy, když jsi běžel mimo plán
   for (let j = ix; j <= Math.min(ix + 1, 6); j++) {
     const k = find(j, ["ez", "q", "test", "long"]); if (k < 0) continue; const y = addDays(days[j].date, -1), a = ranOn(y)[0]; if (!a) continue;
@@ -141,6 +148,7 @@ function tune(it, g) {
   if (it.sport === "other" || it.adj) return it; const run = it.sport === "run", from = `Původně: ${it.title}, ${it.mins} min.`;
   if (run && g.shin >= 4) return { ...mk("bike", "Kolo místo běhu", clamp(it.mins, 30, 50), false, ["RPE 3, 85–90 ot/min, bez nárazů.", "Potom zdvihy špiček a výpony vsedě 2× 15, jen když nebolí."]), adj: `Holeně ${g.shin}/10, dnes neběháš. ${from}`, adjC: "bad" };
   if (g.c === "bad") return it.sport === "swim" ? { ...mk("swim", "Plavání – jen volně", 25, false, ["Pomalu, na techniku. Nebo úplné volno."]), adj: `Červená. ${from}`, adjC: "bad" } : { ...mk("other", "Volno nebo 30 min chůze", 0, false, ["Trénink nedoháněj, semafor určí, kdy naváže další."]), adj: `Červená. ${from}`, adjC: "bad" };
+  if (run && g.shin === 3 && ["q", "test"].includes(kindOf(it)) && [1, 2].some(k => ranOn(addDays(TODAY, -k)).length)) return { ...mk("bike", "Kolo – intervaly místo běhu", clamp(it.mins, 40, 55), true, ["10 min rozjetí", "5× 3 min RPE 8, mezi tím 3 min lehce", "Vsedě, bez nárazů. Zbytek volně."]), adj: `Holeně 3/10 po dlouhém běhu, intervaly jdou na kolo. ${from}`, adjC: "warn" };
   if (run && g.shin === 3 && it.key) { const m = Math.min(40, it.mins); return { ...mk("run", `Běh ${m} min v kuse`, m, false, ["Lehce, tep do 152, měkký povrch nebo pás."], { km: r1(m / KMMIN), k: "ez" }), adj: `Holeně 3/10, dnes bez rychlosti. ${from}`, adjC: "warn" }; }
   if (run && g.shin === 3) return { ...mk("other", "Krátký běh dnes vynech", 0, false, ["Holeně potřebují den navíc."]), adj: `Holeně 3/10. ${from}`, adjC: "warn" };
   if (g.c === "warn") { if (it.sport === "strength") return { ...it, adj: "Oranžová: o jednu sérii míň, RPE nejvýš 7.", adjC: "warn" }; if (it.key) return { ...half(it), adj: `Oranžová. ${from}`, adjC: "warn" }; }
